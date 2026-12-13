@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cubonoventas: simulador de draft</title>
+<meta name="claude:search" content="Simulador de draft de un cubo de Magic: The Gathering de cartas de los años 90. Se draftea contra siete bots abriendo sobres con las imágenes de las cartas, se arma el mazo de 40 con curva de maná y tierras básicas, y se exporta el mazo y el historial del draft como texto. Parecido a los drafts de CubeCobra.">
+<style>
+:root{--bg:#f4efe3;--panel:#fffaf0;--ink:#2a2418;--mut:#7a6f5c;--line:#d8cdb6;--acc:#8a3b12;--acc2:#b8692e;--ok:#2f6b3a;--cw:150px}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1a16;--panel:#26231d;--ink:#eee6d4;--mut:#a59a84;--line:#3d382e;--acc:#e08a4f;--acc2:#c9773e;--ok:#7fc08a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Georgia,"Times New Roman",serif}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:20}
+header h1{font-size:19px;margin:0 8px 0 0;font-weight:normal;letter-spacing:.5px}
+header h1 b{color:var(--acc)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button,.btn{font:inherit;font-size:14px;padding:6px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+nav button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.sm{font-size:12.5px;padding:3px 8px}
+main{padding:14px 16px 60px;max-width:1500px;margin:0 auto}
+.muted{color:var(--mut)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.card{width:var(--cw);aspect-ratio:300/418;border-radius:calc(var(--cw)*.045);background-color:#111;background-repeat:no-repeat;box-shadow:0 1px 3px rgba(0,0,0,.35);cursor:pointer;position:relative;flex:none;transition:transform .08s}
+.card:hover{transform:translateY(-3px);box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.card .tag{position:absolute;left:4px;right:4px;bottom:4px;font:11px/1.2 system-ui,sans-serif;background:rgba(0,0,0,.72);color:#fff;border-radius:4px;padding:2px 4px;pointer-events:none}
+.card.sel{outline:3px solid var(--acc);outline-offset:2px}
+.card .num{position:absolute;top:-8px;right:-8px;background:var(--acc);color:#fff;font:bold 12px system-ui;border-radius:10px;padding:1px 6px}
+.pack{display:flex;flex-wrap:wrap;gap:10px}
+.pack.locked{opacity:.4;pointer-events:none;transition:opacity .2s}
+.lockmsg{color:#b45309;font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 8px;font-weight:normal}
+h3{font-size:15px;margin:10px 0 6px;font-weight:normal;color:var(--acc)}
+.cols{display:flex;gap:8px;align-items:flex-start;overflow-x:auto;padding-bottom:8px}
+.col{flex:none;width:calc(var(--cw)*.82);display:flex;flex-direction:column}
+.col .hd{font:12px system-ui,sans-serif;color:var(--mut);text-align:center;margin-bottom:4px}
+.stack{position:relative}
+.stack .card{--cw:calc(var(--cwv)*.82);position:absolute;left:0}
+.drop{min-height:60px;border-radius:8px}
+#zoom{position:fixed;z-index:50;pointer-events:none;width:300px;aspect-ratio:300/418;border-radius:14px;display:none;box-shadow:0 8px 30px rgba(0,0,0,.6);background-repeat:no-repeat}
+.curve{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:4px}
+.curve div{width:30px;background:var(--acc2);border-radius:4px 4px 0 0;position:relative;font:11px system-ui;color:var(--ink)}
+.curve div span{position:absolute;top:-15px;width:100%;text-align:center}
+.curve div i{position:absolute;bottom:-16px;width:100%;text-align:center;font-style:normal;color:var(--mut)}
+.basics{display:flex;gap:10px;flex-wrap:wrap}
+.basics div{display:flex;align-items:center;gap:5px;font:13px system-ui;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--bg)}
+.pip{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.3);vertical-align:-3px}
+.pW{background:#f8f2d4}.pU{background:#6fa8dc}.pB{background:#4a4040}.pR{background:#d9654b}.pG{background:#5c9a5c}
+textarea{width:100%;min-height:220px;font:12.5px/1.35 ui-monospace,Menlo,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+table{border-collapse:collapse;font-size:13.5px}
+td,th{padding:3px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.mini{font:12.5px/1.5 system-ui,sans-serif}
+.mini a{color:inherit;text-decoration:none;border-bottom:1px dotted var(--mut)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font:14px system-ui;display:none;z-index:60}
+.seat{display:inline-block;min-width:78px}
+.sizes{font:12px system-ui;color:var(--mut)}
+input[type=number],input[type=text]{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);width:130px}
+.legend{font:12.5px system-ui;color:var(--mut)}
+.withsb{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;align-items:start}
+.sbside{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto;border-left:1px solid var(--line);padding-left:12px}
+.sbside h3{margin-top:0}
+.sbitem{display:flex;justify-content:space-between;gap:6px;font:13px/1.35 system-ui,sans-serif;padding:3px 4px;border-radius:4px;cursor:pointer}
+.sbitem:hover{background:var(--bg)}
+.sbitem .mc{color:var(--mut);white-space:nowrap;font-size:11.5px}
+@media (max-width:900px){.withsb{grid-template-columns:1fr}.sbside{position:static;max-height:none;border-left:0;padding-left:0}}
+@media (max-width:700px){:root{--cw:104px}#zoom{width:240px}}
+</style>
+</head>
+<body>
+<header>
+  <h1><b>Cubonoventas</b> · draft <span id="ver" style="font-size:13px;color:#8a7a66;font-weight:normal"></span></h1>
+  <nav id="nav">
+    <button data-v="draft">Draft</button>
+    <button data-v="deck">Mi mazo</button>
+    <button data-v="bots">Mazos de los bots</button>
+    <button data-v="hist">Historial</button>
+    <button data-v="saved">Mis mazos</button>
+    <button data-v="amigos">Con amigos</button>
+    <button data-v="new">Nuevo draft</button>
+  </nav>
+  <span id="status" class="muted" style="margin-left:auto;font-size:14px"></span>
+</header>
+<main id="main"></main>
+<div id="zoom"></div>
+<div id="toast" class="toast"></div>
+<script src="peerjs.min.js?v=155"></script>
+<script src="data.js?v=16"></script>
+<script src="engine.js?v=39"></script>
+<script>
+(function(){
+'use strict';
+var E=window.Engine, C=E.CARDS;
+document.getElementById("ver").textContent="bots v"+E.VERSION;
+var KEY='cubonoventas-draft-v1';
+var S=null, view='draft', selSort='color', deck=null;
+var SPR_W=300,SPR_H=418,PER=60,COLS=10;
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function sprite(i,w){
+  var sh=Math.floor(i/PER),k=i%PER,x=k%COLS,y=Math.floor(k/COLS),sc=w/SPR_W;
+  return 'background-image:url(sprites/s'+sh+'.webp?v=5);background-size:'+(SPR_W*COLS*sc)+'px '+(SPR_H*6*sc)+'px;background-position:-'+(x*SPR_W*sc)+'px -'+(y*SPR_H*sc)+'px';
+}
+function cw(){return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw'))||150}
+function cardEl(i,w,extra){return '<div class="card'+(extra||'')+'" data-i="'+i+'" style="width:'+w+'px;'+sprite(i,w)+'" title="'+esc(C[i].n)+'"></div>'}
+function save(){if(S&&S.mesa&&MP){MP.deck=deck;MP.sb=S.sb||MP.sb;MP.nombre=S.nombre||(deck&&deck.nombre)||MP.nombre;mpStore();return}try{localStorage.setItem(KEY,JSON.stringify({S:S,deck:deck}))}catch(e){}}
+function load(){try{var x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.S&&x.S.v){S=x.S;deck=x.deck||null}}catch(e){}}
+function toast(t){var el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){el.style.display='none'},2200)}
+function scry(n){return 'https://scryfall.com/search?q=%21%22'+encodeURIComponent(n)+'%22'}
+function colorKey(c){if(c.land)return 7;if(!c.k)return 6;if(c.k.length>1)return 5;return 'WUBRG'.indexOf(c.k)}
+var BNAME={W:'Llanura',U:'Isla',B:'Pantano',R:'Montaña',G:'Bosque'};
+var COLLAB=['Blanco','Azul','Negro','Rojo','Verde','Multicolor','Incoloras','Tierras'];
+
+/* ---------- zoom al pasar el mouse ---------- */
+var zoom=$('#zoom');
+document.addEventListener('mousemove',function(ev){
+  var t=ev.target.closest&&ev.target.closest('[data-i]');
+  if(!t||window.matchMedia('(hover:none)').matches){zoom.style.display='none';return}
+  var i=+t.getAttribute('data-i'),w=zoom.offsetWidth||300;
+  zoom.setAttribute('style',sprite(i,w)+';display:block');
+  var x=ev.clientX+24,y=ev.clientY-140;
+  if(x+w>innerWidth-8)x=ev.clientX-w-24;
+  y=Math.max(8,Math.min(innerHeight-w*1.4-8,y));
+  zoom.style.left=x+'px';zoom.style.top=y+'px';
+});
+
+/* ---------- navegación ---------- */
+$('#nav').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;go(b.getAttribute('data-v'))});
+function go(v){view=v;try{if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v)}catch(e){}render()}
+window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(h&&h!==view){view=h;render()}});
+function render(){
+  $('#main').onclick=null;
+  document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===view)});
+  zoom.style.display='none';
+  var v=view;if(!S&&view!=='new'&&view!=='saved'&&view!=='amigos'){if(MP)v='amigos';else view=v='new'}
+  ({draft:rDraft,deck:rDeck,bots:rBots,hist:rHist,new:rNew,saved:rSaved,amigos:rAmigos}[v]||rDraft)();
+  $('#status').textContent=(S&&S.mesa?'Mesa '+S.mesa+' · ':'')+(S?(S.done?'Draft terminado':'Sobre '+(S.round+1)+' · elección '+(S.pick+1)+' de '+S.size):'');
+}
+
+/* ---------- nuevo draft ---------- */
+function rNew(){
+  var seed=Math.floor(Math.random()*1e9);
+  $('#main').innerHTML='<div class="panel" style="max-width:720px"><h2>Nuevo draft</h2>'+
+  '<p>Ocho asientos, tres sobres de 15 cartas del cubo (360 cartas, sin repetidas). Tú vas en el asiento 1 y los otros siete son bots que conocen el cubo: cada carta tiene una valoración propia, sus arquetipos y sinergias, ajustada con los 102 drafts de CubeCobra. Los sobres 1 y 3 pasan a la izquierda y el 2 a la derecha.</p>'+
+  '<div class="row"><label>Semilla <input type="number" id="seed" value="'+seed+'"></label><span class="legend">Con la misma semilla salen los mismos sobres y los bots eligen igual si tú eliges igual.</span></div>'+
+  '<div class="row" style="margin-top:12px"><button class="btn pri" id="go">Empezar draft</button>'+(S?'<span class="muted">Esto reemplaza el draft guardado.</span>':'')+'</div></div>';
+  $('#go').onclick=function(){var s=parseInt($('#seed').value,10)||1;if(MP)mpClose(true),mpStore();S=E.newDraft(s,{human:0});deck=null;undoStack=[];lockUntil=0;save();go('draft')};
+}
+
+/* ---------- draft ---------- */
+function rDraft(){
+  if(S.done){
+    var nm=deckName();
+    $('#main').innerHTML='<div class="panel"><h2>Draft terminado</h2>'+
+      '<div class="row" style="margin-bottom:8px"><label>Nombre del mazo <input type="text" id="dnm" style="width:320px" maxlength="80" placeholder="Ej.: UG Madness"></label><button class="btn'+(nm?'':' pri')+'" id="dnmok">'+(nm?'Cambiar nombre':'Guardar nombre')+'</button></div>'+
+      '<p class="legend">'+(nm?'Los archivos se descargan como «'+esc(safeName(nm))+'.txt» y «historial '+esc(safeName(nm))+'.txt».':'Nombre propuesto según tus cartas; cámbialo si quieres. Se usa al guardar y al descargar la lista y el historial.')+'</p>'+
+      '<p>Ya puedes armar tu mazo y ver los de los bots.</p><div class="row"><button class="btn pri" id="gdeck">Armar mi mazo</button>'+undoBtn()+'<button class="btn" id="ghist">Exportar historial .txt</button><button class="btn" id="gbots">Ver mazos de los bots</button></div></div>'+
+      '<div class="panel" id="dhbox" style="display:none"><h2>Historial del draft</h2><div class="row" style="margin-bottom:8px"><button class="btn pri" data-dl>Descargar .txt</button><button class="btn" data-cp>Copiar</button></div><textarea id="dhtxt" readonly></textarea></div>'+poolHtml();
+    $('#dnm').value=nm||suggestName();
+    var setNm=function(){var v=$('#dnm').value.trim();if(!v||v===suggestName())return;S.nombre=v;if(deck)deck.nombre=v;save();render()};
+    $('#dnmok').onclick=setNm;$('#dnm').onkeydown=function(e){if(e.key==='Enter')setNm()};
+    bindUndo();$('#gdeck').onclick=function(){go('deck')};$('#gbots').onclick=function(){go('bots')};
+    $('#ghist').onclick=function(){showExport('#dhbox','#dhtxt',histTxt(),fileName('historial'))};
+    bindPool();return}
+  if(S.mesa&&MP&&MP.picks[S.human+'_'+mpN()]!==undefined)return mpWaiting();
+  var pack=S.cur[S.human].slice().sort(sortFn('color'));
+  var w=cw();
+  var h='<div class="panel"><div class="row" style="justify-content:space-between"><h2>Sobre '+(S.round+1)+', elección '+(S.pick+1)+' <span class="muted">· pasa a la '+(S.round%2===0?'izquierda':'derecha')+' · '+pack.length+' cartas</span></h2>'+
+    '<span class="row" style="gap:10px">'+undoBtn()+'<span class="legend">Clic para elegir. Clic derecho: elegir y mandar al banquillo. Pasa el mouse para ver la carta grande.</span></span></div>'+
+    (lockUntil>Date.now()?'<div class="row lockmsg" id="lockmsg" style="margin:-4px 0 8px">Sobre nuevo: espera 2 segundos para elegir.</div>':'')+'<div class="row" style="margin:-4px 0 8px"><label class="legend" style="cursor:pointer"><input type="checkbox" id="tosb"'+(toSb?' checked':'')+'> Mandar este pick directo al banquillo</label></div><div class="pack'+(lockUntil>Date.now()?' locked':'')+'" id="pack">';
+  pack.forEach(function(i){h+=cardEl(i,w)});
+  h+='</div></div>'+poolHtml();
+  $('#main').innerHTML=h;
+  $('#tosb').onchange=function(){toSb=this.checked};bindUndo();
+  $('#pack').onclick=function(e){var t=e.target.closest('[data-i]');if(!t)return;pick(+t.getAttribute('data-i'),toSb)};
+  $('#pack').oncontextmenu=function(e){var t=e.target.closest('[data-i]');if(!t)return;e.preventDefault();pick(+t.getAttribute('data-i'),true)};
+  bindPool();
+  if(lockUntil>Date.now())setTimeout(function(){var p=document.getElementById('pack'),m=document.getElementById('lockmsg');if(p)p.classList.remove('locked');if(m)m.remove()},lockUntil-Date.now());
+}
+var busy=false,toSb=false,lockUntil=0,undoStack=[];
+function undoBtn(){return undoStack.length&&!S.mesa?'<button class="btn" id="undo" title="Vuelve a la elección anterior: devuelve la carta al sobre y deshace los picks de los bots de esa vuelta">↶ Deshacer última elección</button>':''}
+function bindUndo(){var b=document.getElementById('undo');if(b)b.onclick=undo}
+function undo(){if(busy||!undoStack.length)return;var x=JSON.parse(undoStack.pop());S=x.S;deck=x.deck;lockUntil=0;toSb=false;save();render();window.scrollTo(0,0)}
+function pick(i,sb){
+  if(S.mesa&&MP)return mpPick(i,sb);
+  if(busy||Date.now()<lockUntil)return;busy=true;var r0=S.round;undoStack.push(JSON.stringify({S:S,deck:deck}));if(undoStack.length>45)undoStack.shift();
+  setTimeout(function(){try{E.step(S,i);if(!S.done&&S.round!==r0)lockUntil=Date.now()+2000;if(sb){S.sb=S.sb||[];S.sb.push(i)}toSb=false;if(S.done)deck=null;save()}finally{busy=false}render();window.scrollTo(0,0)},10);
+}
+function sortFn(mode){
+  return function(a,b){var A=C[a],B=C[b];
+    if(mode==='cmc'){return (A.land-B.land)||(A.m-B.m)||colorKey(A)-colorKey(B)||A.n.localeCompare(B.n)}
+    return colorKey(A)-colorKey(B)||(A.m-B.m)||A.n.localeCompare(B.n)}
+}
+function groupCols(list,mode){
+  var g={};
+  list.forEach(function(i){var c=C[i],k;
+    if(mode==='cmc')k=c.land?'T':(c.m>=6?'6+':String(c.m));else k=COLLAB[colorKey(c)];
+    (g[k]=g[k]||[]).push(i)});
+  var order=mode==='cmc'?['0','1','2','3','4','5','6+','T']:COLLAB;
+  return order.filter(function(k){return g[k]}).map(function(k){return [k==='T'?'Tierras':(mode==='cmc'?'Coste '+k:k),g[k].sort(sortFn(mode==='cmc'?'color':'cmc'))]});
+}
+function stackHtml(title,list,w,attr){
+  var off=Math.round(w*.2),h=list.length?(list.length-1)*off+w*418/300:40;
+  var s='<div class="col" style="width:'+w+'px"><div class="hd">'+esc(title)+' ('+list.length+')</div><div class="stack drop" '+(attr||'')+' style="height:'+h+'px">';
+  list.forEach(function(i,k){
+    if(typeof i==='string'){var bk=i.slice(1),bx='WUBRG'.indexOf(bk),sc=w/SPR_W;s+='<div class="card" data-bas="'+bk+'" title="'+BNAME[bk]+' (clic para quitar una)" style="width:'+w+'px;top:'+(k*off)+'px;background-image:url(sprites/basics.webp?v=1);background-size:'+(SPR_W*5*sc)+'px '+(SPR_H*sc)+'px;background-position:-'+(bx*SPR_W*sc)+'px 0"></div>';return}
+    s+='<div class="card" data-i="'+i+'" style="width:'+w+'px;top:'+(k*off)+'px;'+sprite(i,w)+'"></div>'});
+  return s+'</div></div>';
+}
+function rowsHtml(list,w,zone,bas){
+  var cr=list.filter(function(i){return C[i].cr&&!C[i].land}),nc=list.filter(function(i){return !C[i].cr||C[i].land});
+  function row(title,l,lands,bas){
+    var g={};l.forEach(function(i){var c=C[i],k=c.land?'T':(c.m>=6?'6+':String(c.m));(g[k]=g[k]||[]).push(i)});
+    var nbs=bas?(bas.W||0)+(bas.U||0)+(bas.B||0)+(bas.R||0)+(bas.G||0):0;var h='<div class="legend" style="margin:6px 0 2px">'+title+' ('+(l.length+nbs)+')</div><div class="cols">';
+    ['0','1','2','3','4','5','6+'].concat(lands?['T']:[]).forEach(function(k){
+      var po=S.pools[S.human],x=(g[k]||[]).sort(function(a,b){return po.indexOf(a)-po.indexOf(b)});
+      if(k==='T'&&bas)'WUBRG'.split('').forEach(function(b){for(var q=0;q<(bas[b]||0);q++)x.push('b'+b)});
+      if(!x.length&&(k==='0'||k==='T'))return;
+      h+=stackHtml(k==='T'?'Tierras':'Coste '+k,x,w,'data-zone="'+zone+'"')});
+    return h+'</div>'};
+  return row('Criaturas',cr,false)+row('No criaturas',nc,true,bas);
+}
+function sbHtml(list,id,title,hint){
+  var po=S.pools[S.human],l=list.slice().sort(function(a,b){return colorKey(C[a])-colorKey(C[b])||C[a].m-C[b].m||C[a].n.localeCompare(C[b].n)});
+  var h='<aside class="sbside"><h3>'+title+' ('+list.length+')</h3><div class="legend" style="margin-bottom:6px">'+hint+'</div><div id="'+id+'">';
+  if(!l.length)h+='<div class="muted" style="font-size:14px">Vacío.</div>';
+  l.forEach(function(i){var c=C[i];h+='<div class="sbitem" data-i="'+i+'"><span>'+esc(c.n)+'</span><span class="mc">'+esc((c.c||'').replace(/[{}]/g,''))+'</span></div>'});
+  return h+'</div></aside>';
+}
+function poolHtml(){
+  var p=S.pools[S.human];if(!p.length)return '';
+  S.sb=S.sb||[];
+  var main=p.filter(function(i){return S.sb.indexOf(i)<0});
+  var w=Math.round(cw()*.82);
+  var h='<div class="panel"><div class="row" style="justify-content:space-between"><h2>Tus cartas ('+main.length+' + '+S.sb.length+' en el banquillo)</h2><span class="legend">Clic en una carta la pasa al banquillo. La última elegida queda al fondo de su columna, a la vista.</span></div>';
+  h+='<div class="withsb"><div id="poolmain">'+rowsHtml(main,w,'main')+'</div>'+sbHtml(S.sb,'poolsb','Banquillo','Clic para devolverla.')+'</div>';
+  return h+'</div>';
+}
+function bindPool(){
+  var a=$('#poolmain'),b=$('#poolsb');
+  if(a)a.onclick=function(e){var t=e.target.closest('[data-i]');if(!t)return;S.sb.push(+t.getAttribute('data-i'));save();render()};
+  if(b)b.onclick=function(e){var t=e.target.closest('[data-i]');if(!t)return;S.sb.splice(S.sb.indexOf(+t.getAttribute('data-i')),1);save();render()};
+}
+
+/* ---------- mi mazo ---------- */
+function autoDeck(){
+  var d=E.bestDeck(S.pools[S.human]);
+  return {main:d.main.concat(d.lands),side:d.side.slice(),basics:{W:d.basics.W||0,U:d.basics.U||0,B:d.basics.B||0,R:d.basics.R||0,G:d.basics.G||0},label:d.label};
+}
+function emptyDeck(){return {main:[],side:S.pools[S.human].slice(),basics:{W:0,U:0,B:0,R:0,G:0},label:''}}
+function draftDeck(){var sb=S.sb||[],p=S.pools[S.human];return {main:p.filter(function(i){return sb.indexOf(i)<0}),side:sb.slice(),basics:{W:0,U:0,B:0,R:0,G:0},label:''}}
+function rDeck(){
+  if(!S.done){$('#main').innerHTML='<div class="panel"><h2>Mi mazo</h2><p>El armado se habilita al terminar el draft. Mientras tanto, tus cartas están abajo en la pestaña Draft.</p></div>';return}
+  if(!deck){deck=draftDeck();save()}
+  var w=Math.round(cw()*.82),nb=deck.basics,nBas=nb.W+nb.U+nb.B+nb.R+nb.G;
+  var spells=deck.main.filter(function(i){return !C[i].land}),lands=deck.main.filter(function(i){return C[i].land});
+  var total=deck.main.length+nBas,cr=spells.filter(function(i){return C[i].cr}).length;
+  var curve=[0,0,0,0,0,0,0];spells.forEach(function(i){curve[Math.min(6,C[i].m)]++});
+  var mx=Math.max.apply(null,curve.concat([1]));
+  var h='<div class="panel"><div class="row" style="justify-content:space-between"><h2>Mi mazo: '+total+' cartas <span class="muted">· '+spells.length+' hechizos ('+cr+' criaturas) · '+(lands.length+nBas)+' tierras</span></h2>'+
+    '<div class="row"><button class="btn" id="auto">Armar automático</button><button class="btn" id="clear">Todo al banquillo</button><button class="btn" id="exp">Exportar mazo .txt</button><button class="btn" id="exph">Exportar historial .txt</button><button class="btn pri" id="savedeck">Guardar mazo</button></div></div>'+
+    (deck.label?'<p class="muted" style="margin:4px 0">Propuesta automática: '+esc(deck.label)+'. Ajústala a tu gusto.</p>':'')+
+    '<div class="row" style="align-items:flex-end;gap:30px;margin:6px 0 18px"><div><div class="legend">Curva de maná (sin tierras)</div><div class="curve">';
+  curve.forEach(function(n,k){h+='<div style="height:'+(n/mx*70+2)+'px"><span>'+n+'</span><i>'+(k===6?'6+':k)+'</i></div>'});
+  h+='</div></div><div><div class="legend" style="margin-bottom:6px">Tierras básicas</div><div class="basics">';
+  'WUBRG'.split('').forEach(function(k){h+='<div><span class="pip p'+k+'"></span><span style="min-width:62px">'+BNAME[k]+'</span><button class="btn sm" data-b="'+k+'" data-d="-1">−</button><b style="min-width:18px;text-align:center">'+nb[k]+'</b><button class="btn sm" data-b="'+k+'" data-d="1">+</button></div>'});
+  h+='</div><div class="legend" style="margin-top:6px">'+pipsLine(spells)+'</div></div>'+pieHtml(spells,lands,nb)+'</div>';
+  h+='<div class="withsb"><div><h3>Mazo principal <span class="legend">(clic en una carta la pasa al banquillo)</span></h3><div id="maincols">';
+  if(deck.main.length||nBas)h+=rowsHtml(deck.main,w,'main',nb);
+  else h+='<div class="muted">Vacío. Usa "Armar automático" o haz clic en cartas del banquillo.</div>';
+  h+='</div></div>'+sbHtml(deck.side,'sidecols','Banquillo','Clic para pasarla al mazo.')+'</div></div><div class="panel" id="expbox" style="display:none"><h2>Exportar mazo</h2><div class="row" style="margin-bottom:8px"><button class="btn pri" id="dl">Descargar .txt</button><button class="btn" id="cp">Copiar</button><span class="legend">Formato de CubeCobra: mazo principal, línea en blanco y banquillo.</span></div><textarea id="exptxt" readonly></textarea></div>';
+  $('#main').innerHTML=h;
+  $('#auto').onclick=function(){deck=autoDeck();save();render()};
+  $('#savedeck').onclick=saveDeckDialog;
+  $('#clear').onclick=function(){deck=emptyDeck();save();render()};
+  $('#exp').onclick=function(){var t=deckTxt();$('#expbox h2').textContent='Exportar mazo';showExport('#expbox','#exptxt',t,fileName('mazo'))};
+  $('#exph').onclick=function(){$('#expbox h2').textContent='Historial del draft';showExport('#expbox','#exptxt',histTxt(),fileName('historial'))};
+  document.querySelectorAll('[data-b]').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-b');deck.basics[k]=Math.max(0,deck.basics[k]+(+b.getAttribute('data-d')));save();render()}});
+  $('#maincols').onclick=function(e){var bt=e.target.closest('[data-bas]');if(bt){var bk=bt.getAttribute('data-bas');deck.basics[bk]=Math.max(0,deck.basics[bk]-1);save();render();return}var t=e.target.closest('[data-i]');if(!t)return;mv(+t.getAttribute('data-i'),'main','side')};
+  $('#sidecols').onclick=function(e){var t=e.target.closest('[data-i]');if(!t)return;mv(+t.getAttribute('data-i'),'side','main')};
+}
+var PIEC={W:'#f8f2d4',U:'#6fa8dc',B:'#4a4040',R:'#d9654b',G:'#5c9a5c'};
+// torta con la proporción de símbolos de maná de los hechizos y, al lado, fuentes que tienes y sugeridas por color
+function pieHtml(sp,lands,nb){
+  var p={W:0,U:0,B:0,R:0,G:0},tot=0,k;sp.forEach(function(i){var d=C[i];for(var q in d.pips){p[q]+=d.pips[q];tot+=d.pips[q]}});
+  if(!tot)return '';
+  var nL=lands.length+nb.W+nb.U+nb.B+nb.R+nb.G,src={W:nb.W,U:nb.U,B:nb.B,R:nb.R,G:nb.G};
+  lands.forEach(function(i){var cs=E.landSrc(C[i]);for(var q=0;q<cs.length;q++)if(src[cs[q]]!==undefined)src[cs[q]]++});
+  var r=46,cx=50,cy=50,a=-Math.PI/2,svg='<svg width="100" height="100" viewBox="0 0 100 100" role="img" aria-label="Colores del mazo">',cols='WUBRG'.split('').filter(function(k){return p[k]});
+  if(cols.length===1)svg+='<circle cx="50" cy="50" r="'+r+'" fill="'+PIEC[cols[0]]+'" stroke="var(--bg,#fff)" stroke-width="1.5"/>';
+  else cols.forEach(function(k){var f=p[k]/tot,b=a+f*2*Math.PI,lg=f>.5?1:0;
+    svg+='<path d="M'+cx+','+cy+' L'+(cx+r*Math.cos(a)).toFixed(2)+','+(cy+r*Math.sin(a)).toFixed(2)+' A'+r+','+r+' 0 '+lg+' 1 '+(cx+r*Math.cos(b)).toFixed(2)+','+(cy+r*Math.sin(b)).toFixed(2)+' Z" fill="'+PIEC[k]+'" stroke="var(--bg,#fff)" stroke-width="1.5"><title>'+E.COLNAME[k]+': '+Math.round(f*100)+'%</title></path>';a=b});
+  svg+='<circle cx="50" cy="50" r="'+r+'" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1"/></svg>';
+  var rows=cols.map(function(k){var f=p[k]/tot;return '<tr><td><span class="pip p'+k+'"></span> '+E.COLNAME[k]+'</td><td style="text-align:right">'+Math.round(f*100)+'%</td><td style="text-align:right">'+src[k]+'</td><td style="text-align:right">'+Math.round(f*nL)+'</td></tr>'}).join('');
+  return '<div><div class="legend" style="margin-bottom:6px">Colores del mazo (símbolos de maná)</div><div class="row" style="gap:14px;align-items:center">'+svg+
+    '<table class="legend" style="border-collapse:collapse"><tr><th style="text-align:left;font-weight:600">Color</th><th style="font-weight:600;padding:0 8px">% símbolos</th><th style="font-weight:600;padding:0 8px">Fuentes</th><th style="font-weight:600">Según %</th></tr>'+rows+'</table></div>'+
+    '<div class="legend" style="margin-top:4px;max-width:340px">"Fuentes" cuenta básicas y tierras que dan ese color. "Según %" reparte tus '+nL+' tierras en proporción a los símbolos; un toque igual necesita unas 3-4 fuentes.</div></div>';
+}
+function pipsLine(sp){var p={W:0,U:0,B:0,R:0,G:0};sp.forEach(function(i){for(var k in C[i].pips)p[k]+=C[i].pips[k]});
+  var s=[];for(var k in p)if(p[k])s.push(p[k]+' '+E.COLNAME[k]);return s.length?'Símbolos de maná en hechizos: '+s.join(', '):''}
+function mv(i,a,b){var x=deck[a].indexOf(i);if(x<0)return;deck[a].splice(x,1);deck[b].push(i);save();render()}
+function deckTxt(){
+  var L=[],nb=deck.basics,names={W:'Plains',U:'Island',B:'Swamp',R:'Mountain',G:'Forest'};
+  deck.main.slice().sort(sortFn('cmc')).forEach(function(i){L.push('1 '+C[i].n)});
+  'WUBRG'.split('').forEach(function(k){if(nb[k])L.push(nb[k]+' '+names[k])});
+  L.push('');
+  deck.side.slice().sort(sortFn('color')).forEach(function(i){L.push('1 '+C[i].n)});
+  return L.join('\n')+'\n';
+}
+function persName(s){var p=S.bots[s]&&S.bots[s].pers;return p&&p.tipo==='good stuff'?'good stuff':'arquetipo'}
+function safeName(n){return String(n).replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,' ').trim().slice(0,80)||'mazo'}
+function deckName(){return (deck&&deck.nombre)||(S&&S.nombre)||''}
+function suggestName(){try{var d=deck;if(!d||d.main.filter(function(i){return !C[i].land}).length<12){var a=E.bestDeck(S.pools[S.human]);return E.shortName(a.main,a.basics)}return E.shortName(d.main,d.basics)}catch(e){return ''}}
+function nameOrSuggest(){return deckName()||suggestName()}
+function fileName(kind){var nm=nameOrSuggest();if(nm){nm=safeName(nm);return (kind==='historial'?'historial '+nm:kind==='bots'?nm+' - bots':nm)+'.txt'}return 'cubonoventas-'+kind+'-'+S.seed+'.txt'}
+function showExport(box,ta,text,fname){
+  $(box).style.display='block';$(ta).value=text;$(box).scrollIntoView({behavior:'smooth'});
+  $(box).querySelector('[id=dl],[data-dl]').onclick=function(){download(fname,text)};
+  $(box).querySelector('[id=cp],[data-cp]').onclick=function(){copy(text,ta)};
+}
+var dlCap=null;
+function download(fname,text){
+  if(dlCap){dlCap.save({filename:fname,data:new Blob([text],{type:'text/plain'})}).then(function(){toast('Descarga lista')},function(){toast('No se pudo descargar: usa Copiar')});return}
+  if(STATIC){try{var u=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=fname;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);toast('Descarga lista');return}catch(e){}}
+  toast('La descarga no está disponible aquí: usa Copiar');
+}
+function copy(text,ta){
+  var done=function(){toast('Copiado al portapapeles')};
+  try{navigator.clipboard.writeText(text).then(done,function(){fallback()})}catch(e){fallback()}
+  function fallback(){var t=$(ta);t.focus();t.select();try{document.execCommand('copy');done()}catch(e){toast('Selecciona el texto y cópialo')}}
+}
+
+/* ---------- mazos de los bots ---------- */
+var botCache=null;
+function rBots(){
+  if(!S.done){$('#main').innerHTML='<div class="panel"><h2>Mazos de los bots</h2><p>Se muestran al terminar el draft, para no darte información que en una mesa real no tendrías.</p></div>';return}
+  if(!botCache||botCache.seed!==S.seed){botCache={seed:S.seed,d:[]};for(var s=0;s<S.seats;s++)if(s!==S.human)botCache.d.push([s,E.bestDeck(S.pools[s],S.bots[s].pers)])}
+  var h='<div class="panel"><div class="row" style="justify-content:space-between"><h2>Mazos de los bots</h2><button class="btn" id="bexp">Exportar los siete .txt</button></div><p class="legend">Armados automáticamente con su pool. Pasa el mouse por un nombre para ver la carta.</p></div>';
+  botCache.d.forEach(function(x){
+    var s=x[0],d=x[1],sp=d.main.slice().sort(sortFn('cmc')),cr=sp.filter(function(i){return C[i].cr}).length;
+    var nb=d.basics,bl=[];'WUBRG'.split('').forEach(function(k){if(nb[k])bl.push(nb[k]+' '+E.BASIC[k])});
+    h+='<div class="panel"><h2>'+esc(seatName(s))+' · '+esc(d.label)+' <span class="muted">· '+(S.alias&&S.alias[s]!==undefined?'jugador, armado automático':persName(s))+' · '+cr+' criaturas</span></h2><div class="mini" style="columns:260px">';
+    var cur=-1;sp.forEach(function(i){var c=C[i],m=Math.min(6,c.m);if(m!==cur){cur=m;h+='<div class="legend" style="margin-top:4px">Coste '+(m===6?'6+':m)+'</div>'}
+      h+='<div><a href="'+scry(c.n)+'" target="_blank" rel="noopener" data-i="'+i+'">'+esc(c.n)+'</a></div>'});
+    h+='<div class="legend" style="margin-top:4px">Tierras</div>';
+    d.lands.forEach(function(i){h+='<div><a href="'+scry(C[i].n)+'" target="_blank" rel="noopener" data-i="'+i+'">'+esc(C[i].n)+'</a></div>'});
+    h+='<div>'+esc(bl.join(', '))+'</div></div>';
+    h+='<details style="margin-top:6px"><summary class="legend" style="cursor:pointer">Banquillo ('+d.side.length+') y orden de elecciones</summary><div class="mini" style="margin-top:6px">';
+    h+='<p><b>Banquillo:</b> '+d.side.map(function(i){return '<a data-i="'+i+'" href="'+scry(C[i].n)+'" target="_blank" rel="noopener">'+esc(C[i].n)+'</a>'}).join(', ')+'</p>';
+    h+='<p><b>Elecciones:</b> '+S.pools[s].map(function(i,k){return (k+1)+'. <a data-i="'+i+'" href="'+scry(C[i].n)+'" target="_blank" rel="noopener">'+esc(C[i].n)+'</a>'}).join(' · ')+'</p></div></details></div>';
+  });
+  h+='<div class="panel" id="bexpbox" style="display:none"><h2>Exportar mazos de los bots</h2><div class="row" style="margin-bottom:8px"><button class="btn pri" data-dl>Descargar .txt</button><button class="btn" data-cp>Copiar</button></div><textarea id="bexptxt" readonly></textarea></div>';
+  $('#main').innerHTML=h;
+  $('#bexp').onclick=function(){showExport('#bexpbox','#bexptxt',botsTxt(),fileName('bots'))};
+}
+function botsTxt(){
+  var out=[];
+  botCache.d.forEach(function(x){var s=x[0],d=x[1];
+    out.push('# '+seatName(s)+' ('+persName(s)+'): '+d.label);
+    d.main.slice().sort(sortFn('cmc')).concat(d.lands).forEach(function(i){out.push('1 '+C[i].n)});
+    'WUBRG'.split('').forEach(function(k){if(d.basics[k])out.push(d.basics[k]+' '+E.BASIC[k])});
+    out.push('');d.side.forEach(function(i){out.push('1 '+C[i].n)});out.push('','')});
+  return out.join('\n');
+}
+
+/* ---------- historial ---------- */
+function seatName(s){return s===S.human?'Tú (asiento '+(s+1)+')':(S.alias&&S.alias[s]!==undefined?S.alias[s]+' (asiento '+(s+1)+')':'Bot '+(s+1))}
+function rHist(){
+  if(!S.log.length){$('#main').innerHTML='<div class="panel"><h2>Historial</h2><p>Aún no hay elecciones.</p></div>';return}
+  var h='<div class="panel"><div class="row" style="justify-content:space-between"><h2>Historial del draft <span class="muted">· semilla '+S.seed+'</span></h2><button class="btn pri" id="hexp">Exportar historial .txt</button></div>'+
+    '<p class="legend">'+(S.done?'Elecciones de todos los asientos, con el sobre que vio cada uno.':'Mientras el draft sigue solo se muestran tus elecciones; lo de los bots aparece al terminar.')+'</p></div>'+
+    '<div class="panel" id="hexpbox" style="display:none"><h2>Exportar historial</h2><div class="row" style="margin-bottom:8px"><button class="btn pri" data-dl>Descargar .txt</button><button class="btn" data-cp>Copiar</button></div><textarea id="hexptxt" readonly></textarea></div>';
+  var r=-1;
+  S.log.forEach(function(e){
+    if(e.r!==r){if(r>=0)h+='</table></div>';r=e.r;h+='<div class="panel"><h2>Sobre '+(r+1)+'</h2><table class="mini"><tr><th>#</th><th>Tu elección</th><th>Lo que había en tu sobre</th>'+(S.done?'<th>Bots</th>':'')+'</tr>'}
+    var me=e.picks[S.human],rest=e.packs[S.human].filter(function(i){return i!==me}).sort(function(a,b){return C[b].pw-C[a].pw});
+    h+='<tr><td>'+(e.p+1)+'</td><td><b><a data-i="'+me+'" href="'+scry(C[me].n)+'" target="_blank" rel="noopener">'+esc(C[me].n)+'</a></b></td><td>'+rest.map(function(i){return '<a data-i="'+i+'" href="'+scry(C[i].n)+'" target="_blank" rel="noopener">'+esc(C[i].n)+'</a>'}).join(', ')+'</td>';
+    if(S.done)h+='<td>'+e.picks.map(function(i,s){return s===S.human?'':'<span class="seat">'+esc(seatName(s))+':</span> <a data-i="'+i+'" href="'+scry(C[i].n)+'" target="_blank" rel="noopener">'+esc(C[i].n)+'</a>'}).filter(Boolean).join('<br>')+'</td>';
+    h+='</tr>';
+  });
+  h+='</table></div>';
+  $('#main').innerHTML=h;
+  $('#hexp').onclick=function(){showExport('#hexpbox','#hexptxt',histTxt(),fileName('historial'))};
+}
+function histTxt(){
+  var o=['Cubonoventas: historial del draft','Semilla: '+S.seed+' · '+S.seats+' asientos · '+S.rounds+' sobres de '+S.size+' · versión de los bots '+E.VERSION,
+    'Tú vas en el asiento '+(S.human+1)+'. Los sobres 1 y 3 pasan a la izquierda (asiento n al n+1) y el 2 a la derecha.',''];
+  S.log.forEach(function(e){
+    o.push('== Sobre '+(e.r+1)+', elección '+(e.p+1)+' ==');
+    for(var s=0;s<S.seats;s++){
+      if(!S.done&&s!==S.human)continue;
+      var pk=e.picks[s],rest=e.packs[s].filter(function(i){return i!==pk}).map(function(i){return C[i].n});
+      o.push(seatName(s)+': '+C[pk].n+(rest.length?'  | quedaban: '+rest.join('; '):''));
+    }
+    o.push('');
+  });
+  o.push('== Pools finales ==');
+  for(var s=0;s<S.seats;s++){if(!S.done&&s!==S.human)continue;o.push(seatName(s)+': '+S.pools[s].map(function(i){return C[i].n}).join('; '))}
+  if(S.done){o.push('','== Mazos de los bots (armado automático) ==');
+    for(s=0;s<S.seats;s++){if(s===S.human)continue;var d=E.bestDeck(S.pools[s],S.bots[s].pers);
+      o.push(seatName(s)+' ('+persName(s)+') · '+d.label+': '+d.main.slice().sort(sortFn('cmc')).map(function(i){return C[i].n}).concat(d.lands.map(function(i){return C[i].n})).join('; ')+' + '+'WUBRG'.split('').filter(function(k){return d.basics[k]}).map(function(k){return d.basics[k]+' '+E.BASIC[k]}).join(', '))}}
+  return o.join('\n')+'\n';
+}
+
+
+/* ---------- mazos guardados ---------- */
+var DB=null, dbState='cargando', saved=[], savedErr='';
+var LKEY='cubonoventas-mazos-v1';
+function localSaved(){try{return JSON.parse(localStorage.getItem(LKEY)||'[]')}catch(e){return []}}
+function localPut(list){try{localStorage.setItem(LKEY,JSON.stringify(list))}catch(e){}}
+function deckColors(){var c={};deck.main.forEach(function(i){var k=C[i].k||'';if(C[i].land)return;for(var q=0;q<k.length;q++)c[k[q]]=1});return 'WUBRG'.split('').filter(function(k){return c[k]}).join('')}
+function saveDeckDialog(){
+  var box=$('#savebox');
+  if(!box){box=document.createElement('div');box.className='panel';box.id='savebox';$('#main').insertBefore(box,$('#main').children[1]||null)}
+  var n=deck.main.length+deck.basics.W+deck.basics.U+deck.basics.B+deck.basics.R+deck.basics.G;
+  box.innerHTML='<h2>Guardar mazo</h2><div class="row"><label>Nombre <input type="text" id="dname" style="width:320px" maxlength="80"></label><button class="btn pri" id="dsave">Guardar</button><button class="btn" id="dsavedl">Guardar y descargar .txt</button><button class="btn" id="dcancel">Cancelar</button></div><p class="legend">'+n+' cartas en el mazo. Se guarda con tu banquillo y el historial completo del draft.</p>';
+  $('#dname').value=nameOrSuggest()||deck.label||'';$('#dname').focus();
+  $('#dcancel').onclick=function(){box.remove()};
+  $('#dsave').onclick=function(){doSave(false)};
+  $('#dsavedl').onclick=function(){doSave(true)};
+  function doSave(dl){
+    var b=$('#dsave'),b2=$('#dsavedl');b.disabled=true;b2.disabled=true;
+    var rec={nombre:($('#dname').value||'').trim()||'Mazo sin nombre',fecha:new Date().toISOString(),semilla:S.seed,colores:deckColors(),
+      etiqueta:deck.label||'',cartas:n,mazo:deck.main.map(function(i){return C[i].n}),banquillo:deck.side.map(function(i){return C[i].n}),
+      basicas:{W:deck.basics.W,U:deck.basics.U,B:deck.basics.B,R:deck.basics.R,G:deck.basics.G},txt:deckTxt(),historial:histTxt(),version:E.VERSION};
+    deck.nombre=rec.nombre;S.nombre=rec.nombre;save();if(dl)download(fileName('mazo'),rec.txt);putSaved(rec).then(function(where){box.remove();toast((where==='db'?'Mazo guardado':'Mazo guardado en este navegador')+(dl?' y descargado':''))},function(e){b.disabled=false;b2.disabled=false;toast('No se pudo guardar: '+(e&&e.code||'error')+(dl?' (el .txt sí se descargó)':''))});
+  }
+}
+function putSaved(rec){
+  if(S&&S.mesa&&DB&&MYID){rec.mesa=S.mesa;DB.collection('mesas/'+S.mesa+'/mazos').doc(MYID).set(rec).catch(function(){})}
+  if(DB&&ISOWNER){var id='m'+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
+    return DB.collection('mazos').doc(id).set(rec).then(function(){return 'db'})}
+  var l=localSaved();rec.id='l'+Date.now();l.push(rec);localPut(l);saved=l;return Promise.resolve('local');
+}
+function subscribeSaved(){
+  if(!DB){saved=localSaved();dbState='local';if(view==='saved')render();return}
+  var t=setTimeout(function(){if(dbState==='cargando'){dbState='lento';if(view==='saved')render()}},10000);
+  DB.collection('mazos').orderBy('fecha','desc').onSnapshot(function(q){
+    if(!q.metadata.fromCache){clearTimeout(t);dbState='ok'}
+    saved=q.docs.map(function(d){var x=Object.assign({},d.data());x.id=d.id;return x});
+    var loc=localSaved();if(loc.length)saved=saved.concat(loc);
+    if(view==='saved')render();
+  },function(e){clearTimeout(t);dbState='error';savedErr=e&&e.code||'';saved=localSaved();if(view==='saved')render()});
+}
+var openSaved={},renSaved={};
+function rSaved(){
+  var h='<div class="panel"><h2>Mis mazos <span class="muted">· '+saved.length+'</span></h2><p class="legend">';
+  h+=dbState==='cargando'?'Cargando…':dbState==='lento'?'Los mazos guardados todavía no responden; lo que ves puede estar incompleto.':dbState==='error'?'No se pudo leer lo guardado en el artefacto; se muestran solo los de este navegador.':dbState==='local'?'Guardados solo en este navegador.':'Guardados en el artefacto: los ves desde cualquier dispositivo con tu cuenta.';
+  h+='</p></div>';
+  if(!saved.length)h+='<div class="panel"><p>Todavía no guardas mazos. Al terminar un draft, en Mi mazo, usa "Guardar mazo".</p></div>';
+  saved.forEach(function(r){
+    var f=new Date(r.fecha),fs=isNaN(f)?'':f.toLocaleString('es-CL',{dateStyle:'medium',timeStyle:'short'});
+    var cols=String(r.colores||'').split('').map(function(k){return /[WUBRG]/.test(k)?'<span class="pip p'+k+'" title="'+E.COLNAME[k]+'"></span>':''}).join(' ');
+    var nmH=renSaved[r.id]?'<input type="text" class="rnm" maxlength="80" value="'+esc(r.nombre)+'" style="width:260px"> <button class="btn sm pri" data-act="rok">Guardar</button> <button class="btn sm" data-act="rno">Cancelar</button>':esc(r.nombre);
+    h+='<div class="panel" data-id="'+esc(r.id)+'"><div class="row" style="justify-content:space-between"><h2>'+cols+' '+nmH+' <span class="muted">· '+esc(fs)+' · '+(+r.cartas||0)+' cartas · semilla '+esc(r.semilla)+'</span></h2>'+
+      '<div class="row"><button class="btn sm" data-act="ver">'+(openSaved[r.id]?'Ocultar':'Ver lista')+'</button><button class="btn sm" data-act="cmazo">Copiar mazo</button><button class="btn sm" data-act="dmazo">Descargar mazo</button><button class="btn sm" data-act="dhist">Descargar historial</button><button class="btn sm" data-act="ren">Renombrar</button><button class="btn sm" data-act="borrar">Borrar</button></div></div>';
+    if(r.etiqueta)h+='<div class="legend">'+esc(r.etiqueta)+'</div>';
+    if(openSaved[r.id]){
+      h+='<div class="mini" style="columns:240px;margin-top:8px">';
+      (r.mazo||[]).forEach(function(n){var i=E.byName[n];h+='<div><a href="'+scry(n)+'" target="_blank" rel="noopener"'+(i!==undefined?' data-i="'+i+'"':'')+'>'+esc(n)+'</a></div>'});
+      var b=r.basicas||{};'WUBRG'.split('').forEach(function(k){if(b[k])h+='<div>'+(+b[k])+' '+E.BASIC[k]+'</div>'});
+      h+='</div><p class="mini"><b>Banquillo:</b> '+(r.banquillo||[]).map(esc).join(', ')+'</p>';
+    }
+    h+='</div>';
+  });
+  h+='<textarea id="savedcopy" style="position:absolute;left:-9999px;min-height:0;height:1px" readonly></textarea>';
+  $('#main').innerHTML=h;
+  $('#main').onclick=function(e){
+    var b=e.target.closest('[data-act]');if(!b)return;
+    var id=b.closest('[data-id]').getAttribute('data-id'),r=saved.filter(function(x){return x.id===id})[0];if(!r)return;
+    var a=b.getAttribute('data-act'),slug=safeName(r.nombre);
+    if(a==='ver'){openSaved[id]=!openSaved[id];render()}
+    else if(a==='ren'){renSaved[id]=1;render();var inp=document.querySelector('[data-id="'+id+'"] .rnm');if(inp){inp.focus();inp.select();inp.onkeydown=function(ev){if(ev.key==='Enter')inp.parentNode.querySelector('[data-act=rok]').click();if(ev.key==='Escape')inp.parentNode.querySelector('[data-act=rno]').click()}}}
+    else if(a==='rno'){delete renSaved[id];render()}
+    else if(a==='rok'){
+      var nv=(b.closest('[data-id]').querySelector('.rnm').value||'').trim();if(!nv)return;
+      var rec=Object.assign({},r);delete rec.id;rec.nombre=nv;delete renSaved[id];
+      if(id[0]==='l'){var l=localSaved().map(function(x){return x.id===id?Object.assign(x,{nombre:nv}):x});localPut(l);r.nombre=nv;render();toast('Nombre cambiado')}
+      else if(DB){r.nombre=nv;render();DB.collection('mazos').doc(id).set(rec).then(function(){toast('Nombre cambiado')},function(e){toast('No se pudo renombrar: '+(e&&e.code||'error'))})}
+    }
+    else if(a==='cmazo'){$('#savedcopy').value=r.txt||'';copy(r.txt||'','#savedcopy')}
+    else if(a==='dmazo')download(slug+'.txt',r.txt||'');
+    else if(a==='dhist')download('historial '+slug+'.txt',r.historial||'');
+    else if(a==='borrar'){
+      if(b.getAttribute('data-sure')!=='1'){b.setAttribute('data-sure','1');b.textContent='¿Seguro? Borrar';return}
+      if(id[0]==='l'){localPut(localSaved().filter(function(x){return x.id!==id}));saved=saved.filter(function(x){return x.id!==id});render()}
+      else if(DB)DB.collection('mazos').doc(id).delete().catch(function(){toast('No se pudo borrar')});
+    }
+  };
+}
+
+
+/* ---------- mesa sin cuentas (versión pública): conexión directa entre navegadores con PeerJS ---------- */
+// Quien crea la mesa guarda los datos y los reparte; los demás le mandan sus cambios. Imita lo poco que usamos de la db del artefacto.
+var STATIC=!(window.claude&&window.claude.use),NETS={},MDB=null;
+function netId(){var k='cubonoventas-uid';try{var v=localStorage.getItem(k);if(!v){v='u'+Math.random().toString(36).slice(2,12);localStorage.setItem(k,v)}return v}catch(e){return 'u'+Math.random().toString(36).slice(2,12)}}
+function NetDB(code,host){
+  var self=this,store={},ls=[],peer=null,conns=[],conn=null,ready=false,waiters=[],dead=false,SKEY='cubonoventas-host-'+code,pid='cubonoventas-'+code;
+  self.status=host?'abriendo la mesa…':'conectando…';
+  if(host){try{store=JSON.parse(localStorage.getItem(SKEY)||'{}')}catch(e){}ready=true}
+  function fire(){ls.forEach(function(f){try{f()}catch(e){}})}
+  function setStatus(s){self.status=s;if(typeof render==='function'&&view==='amigos'||!ready)try{render()}catch(e){}}
+  function persist(){if(host)try{localStorage.setItem(SKEY,JSON.stringify(store))}catch(e){}}
+  function bcast(){conns.forEach(function(c){if(c.open)try{c.send({t:'store',store:store})}catch(e){}})}
+  function apply(op){if(op.op==='set')store[op.path]=op.data;else if(op.op==='del')delete store[op.path];persist();bcast();fire()}
+  function opts(){var o={debug:0};if(window.PEER_OPTS)for(var k in window.PEER_OPTS)o[k]=window.PEER_OPTS[k];return o}
+  function startHost(){
+    peer=new Peer(pid,opts());
+    peer.on('open',function(){setStatus('ok')});
+    peer.on('connection',function(c){conns.push(c);c.on('open',function(){c.send({t:'store',store:store})});
+      c.on('data',function(m){if(m&&m.t==='op')apply(m)});c.on('close',function(){conns.splice(conns.indexOf(c),1)})});
+    peer.on('error',function(e){if(e.type==='unavailable-id'){setStatus('la mesa ya está abierta en otra pestaña; reintentando…');peer.destroy();if(!dead)setTimeout(startHost,4000)}else setStatus('problema de conexión ('+e.type+')')});
+    peer.on('disconnected',function(){if(!dead)setTimeout(function(){try{peer.reconnect()}catch(e){}},2000)});
+  }
+  function startClient(){
+    peer=new Peer(opts());
+    peer.on('open',function(){connect()});
+    peer.on('error',function(e){if(e.type==='peer-unavailable'){setStatus('no encuentro la mesa: quien la creó tiene que tener su pestaña abierta. Reintentando…');if(!dead)setTimeout(connect,4000)}else setStatus('problema de conexión ('+e.type+')')});
+    peer.on('disconnected',function(){if(!dead)setTimeout(function(){try{peer.reconnect()}catch(e){}},2000)});
+  }
+  function connect(){if(dead)return;conn=peer.connect(pid,{reliable:true});
+    conn.on('data',function(m){if(m&&m.t==='store'){store=m.store||{};var first=!ready;ready=true;self.status='ok';fire();if(first){waiters.forEach(function(w){w()});waiters=[]}}});
+    conn.on('close',function(){if(dead)return;setStatus('se cortó la conexión con la mesa; reconectando…');setTimeout(connect,3000)});}
+  if(typeof Peer==='undefined'){self.status='no cargó la librería de conexión';}else if(host)startHost();else startClient();
+  function whenReady(){return ready?Promise.resolve():new Promise(function(res,rej){waiters.push(res);setTimeout(function(){rej({message:'No encuentro la mesa '+code+'. Revisa el código y que quien la creó tenga la pestaña abierta.'})},15000)})}
+  function send(op){op.t='op';if(host){apply(op);return Promise.resolve()}if(!conn||!conn.open)return Promise.reject({message:'Sin conexión con la mesa'});conn.send(op);
+    if(op.op==='set')store[op.path]=op.data;else delete store[op.path];fire();return Promise.resolve()}
+  function snap(id,data){return {id:id,exists:data!==undefined,data:function(){return data},metadata:{fromCache:!ready}}}
+  function docApi(path){var id=path.split('/').pop();return {
+    set:function(d){return send({op:'set',path:path,data:JSON.parse(JSON.stringify(d))})},
+    delete:function(){return send({op:'del',path:path})},
+    get:function(){return whenReady().then(function(){return snap(id,store[path])})},
+    onSnapshot:function(f){var run=function(){if(ready)f(snap(id,store[path]))};ls.push(run);run();return function(){ls.splice(ls.indexOf(run),1)}}}}
+  function collApi(path){return {doc:function(id){return docApi(path+'/'+id)},orderBy:function(){return collApi(path)},
+    onSnapshot:function(f){var run=function(){if(!ready)return;var pre=path+'/',docs=Object.keys(store).filter(function(k){return k.indexOf(pre)===0&&k.slice(pre.length).indexOf('/')<0}).map(function(k){return snap(k.slice(pre.length),store[k])});f({docs:docs,metadata:{fromCache:false}})};ls.push(run);run();return function(){ls.splice(ls.indexOf(run),1)}}}}
+  self.collection=collApi;self.close=function(){dead=true;try{peer&&peer.destroy()}catch(e){}};self.host=host;
+}
+function mdb(code,host){if(!STATIC)return DB;if(!NETS[code])NETS[code]=new NetDB(code,!!host);return NETS[code]}
+
+/* ---------- draft con amigos ---------- */
+// Cada navegador rehace el draft desde la semilla y las elecciones guardadas en la mesa (el motor es determinista),
+// así que no hay anfitrión que tenga que quedar conectado: basta con que cada jugador escriba su elección.
+var USER=null,MYID=null,ISOWNER=false,MP=null,MPKEY='cubonoventas-mesa-v1';
+var mpAlias=(function(){try{return localStorage.getItem('cubonoventas-alias')||''}catch(e){return ''}})();
+var pendingCode='';
+function mpLink(){return location.href.split('#')[0]+'#mesa='+(MP?MP.code:'')}
+function mpCode(){var a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
+function mpPath(x){return 'mesas/'+MP.code+(x?'/'+x:'')}
+function mpErr(e){if(e&&e.message&&!e.code)return e.message;return e&&(e.code==='permission-denied'||/perm/i.test(String(e.code||e.message)))?'No tienes permiso para escribir en la mesa: pídele a Pablo que te comparta el simulador con permiso para interactuar.':'Error: '+(e&&(e.code||e.message)||'desconocido')}
+function mpLocal(){try{return JSON.parse(localStorage.getItem(MPKEY)||'null')}catch(e){return null}}
+function mpStore(){try{if(!MP){localStorage.removeItem(MPKEY);return}localStorage.setItem(MPKEY,JSON.stringify({code:MP.code,host:!!MP.host,sb:MP.sb||[],deck:MP.deck||null,nombre:MP.nombre||''}))}catch(e){}}
+function mpOpen(code,keep){
+  mpClose(true);MDB=mdb(code,keep&&keep.host);
+  MP={host:!!(keep&&keep.host),code:code,mesa:null,jug:{},picks:{},sb:(keep&&keep.sb)||[],deck:(keep&&keep.deck)||null,nombre:(keep&&keep.nombre)||'',err:'',loaded:false,lastRound:0,unsub:[]};
+  mpStore();
+  var ok=function(f){return function(q){f(q);mpRebuild();render()}},bad=function(e){MP.err=mpErr(e);render()};
+  MP.unsub.push(MDB.collection('mesas').doc(code).onSnapshot(ok(function(d){MP.loaded=MP.loaded||!d.metadata.fromCache;MP.mesa=d.exists?Object.assign({},d.data()):null}),bad));
+  MP.unsub.push(MDB.collection(mpPath('jugadores')).onSnapshot(ok(function(q){var j={};q.docs.forEach(function(d){j[d.id]=d.data()});MP.jug=j}),bad));
+  MP.unsub.push(MDB.collection(mpPath('picks')).onSnapshot(ok(function(q){var p={};q.docs.forEach(function(d){var x=d.data();p[x.s+'_'+x.n]=x.c});MP.picks=p}),bad));
+}
+function mpClose(silent){if(MP){MP.unsub.forEach(function(u){try{u()}catch(e){}});if(STATIC&&NETS[MP.code]&&!silent){NETS[MP.code].close();delete NETS[MP.code]}}MP=null;if(!silent){mpStore();S=null;deck=null;load()}}
+function mpSeat(){var a=MP&&MP.mesa&&MP.mesa.asientos;if(!a)return -1;for(var i=0;i<a.length;i++)if(a[i].uid===MYID)return a[i].s;return -1}
+function mpRebuild(){
+  if(!MP||!MP.mesa||MP.mesa.estado!=='jugando'){if(S&&S.mesa)S=null;return}
+  var me=mpSeat();if(me<0){if(S&&S.mesa)S=null;return}
+  var hs=MP.mesa.asientos.map(function(a){return a.s}),st=E.newDraft(MP.mesa.seed,{humans:hs,human:me}),tot=st.rounds*st.size;
+  for(var n=0;n<tot;n++){var hp={},full=true;hs.forEach(function(s){var c=MP.picks[s+'_'+n];if(c===undefined)full=false;else hp[s]=c});if(!full)break;
+    try{E.step(st,hp)}catch(e){MP.err='Hay una elección que no calza con el sobre (versiones distintas del simulador). Recarguen la página.';break}}
+  st.human=me;st.mesa=MP.code;st.alias={};MP.mesa.asientos.forEach(function(a){st.alias[a.s]=a.alias});st.sb=MP.sb;st.nombre=MP.nombre;
+  if(!st.done&&S&&S.mesa===MP.code&&st.round>S.round)lockUntil=Date.now()+2000;
+  var wasDone=S&&S.mesa&&S.done;S=st;deck=MP.deck;
+  if(st.done&&!wasDone&&view==='draft')toast('¡Draft terminado! Arma tu mazo en Mi mazo');
+}
+function mpN(){return S.round*S.size+S.pick}
+function mpPending(){var n=mpN();return MP.mesa.asientos.filter(function(a){return MP.picks[a.s+'_'+n]===undefined})}
+function mpPick(i,sb){
+  if(busy||Date.now()<lockUntil)return;var n=mpN(),me=S.human;if(MP.picks[me+'_'+n]!==undefined)return;
+  busy=true;if(sb){MP.sb.push(i);mpStore()}
+  MP.picks[me+'_'+n]=i;render();
+  MDB.collection(mpPath('picks')).doc(me+'_'+n).set({s:me,n:n,c:i,uid:MYID,t:Date.now()}).then(function(){busy=false},function(e){busy=false;delete MP.picks[me+'_'+n];toast(mpErr(e));render()});
+}
+function mpUnpick(){var n=mpN(),me=S.human;if(busy||MP.picks[me+'_'+n]===undefined)return;
+  if(mpPending().length===0)return;var c=MP.picks[me+'_'+n],k=MP.sb.indexOf(c);if(k>=0){MP.sb.splice(k,1);mpStore()}
+  busy=true;MDB.collection(mpPath('picks')).doc(me+'_'+n).delete().then(function(){busy=false},function(e){busy=false;toast(mpErr(e))})}
+function mpWaiting(){ // ya elegí y faltan otros
+  var n=mpN(),c=MP.picks[S.human+'_'+n],w=cw(),pend=mpPending();
+  var h='<div class="panel"><h2>Sobre '+(S.round+1)+', elección '+(S.pick+1)+' <span class="muted">· mesa '+esc(MP.code)+'</span></h2>'+
+    '<div class="row" style="align-items:flex-start;gap:16px">'+cardEl(c,Math.round(w*0.8))+'<div><p>Elegiste <b>'+esc(C[c].n)+'</b>. Esperando a: <b>'+pend.map(function(a){return esc(a.alias||'Jugador')}).join(', ')+'</b>.</p>'+
+    '<p class="legend">Los bots eligen al mismo tiempo que todos. El sobre siguiente aparece cuando eligen todos los jugadores.</p>'+
+    '<button class="btn" id="unpick">Cambiar mi elección</button></div></div></div>'+poolHtml();
+  $('#main').innerHTML=h;$('#unpick').onclick=mpUnpick;bindPool();
+}
+function rAmigos(){
+  var h='<div class="panel" style="max-width:760px"><h2>Draft con amigos</h2>';
+  if(STATIC&&typeof Peer==='undefined'){h+='<p>No cargó la librería de conexión (peerjs.min.js).</p></div>';$('#main').innerHTML=h;return}
+  if(!STATIC&&(!DB||!MYID)){h+='<p>'+(DB===null&&!dbTried?'Conectando…':'Para jugar con amigos hay que abrir el simulador en claude.ai con una cuenta: cada jugador necesita la suya y que Pablo le comparta el simulador con permiso para interactuar.')+'</p></div>';$('#main').innerHTML=h;return}
+  if(!MP){
+    h+=(STATIC?'<p>Nadie necesita cuenta: uno crea la mesa y manda el enlace (o el código); los asientos que sobran los juegan bots. Quien crea la mesa debe dejar su pestaña abierta hasta el final, porque su navegador es la mesa. Al final cada uno arma su mazo y lo descarga en .txt (sirve para Cockatrice).</p>':'')+(STATIC?'':'<p>Cada uno entra desde su cuenta. Uno crea la mesa y pasa el código; los asientos que sobran los juegan bots. Al final cada uno arma su mazo y lo descarga en .txt (sirve para Cockatrice).</p>')+
+      '<div class="row"><label>Tu nombre en la mesa <input type="text" id="alias" maxlength="24" style="width:200px"></label></div>'+
+      '<div class="row" style="margin-top:12px"><button class="btn pri" id="mpnew">Crear mesa</button><span class="muted">o</span><label>Código <input type="text" id="mpcode" maxlength="5" style="width:90px;text-transform:uppercase"></label><button class="btn" id="mpjoin">Unirme</button></div>'+
+      '<p class="legend" style="margin-top:10px">Tu draft individual queda guardado aparte; vuelves a él al salir de la mesa.</p></div>';
+    $('#main').innerHTML=h;$('#alias').value=mpAlias;if(pendingCode)$('#mpcode').value=pendingCode;
+    var getAlias=function(){var a=$('#alias').value.trim().slice(0,24);if(!a){toast('Escribe tu nombre');$('#alias').focus();return null}mpAlias=a;try{localStorage.setItem('cubonoventas-alias',a)}catch(e){}return a};
+    $('#mpnew').onclick=function(){var a=getAlias();if(!a)return;var code=mpCode(),b=this;b.disabled=true;MDB=mdb(code,true);
+      MDB.collection('mesas').doc(code).set({seed:Math.floor(Math.random()*1e9),host:MYID,estado:'espera',v:E.VERSION,creada:new Date().toISOString()}).then(function(){
+        return MDB.collection('mesas/'+code+'/jugadores').doc(MYID).set({alias:a,t:Date.now()})}).then(function(){mpOpen(code,{host:true});render()},function(e){b.disabled=false;toast(mpErr(e))})};
+    $('#mpjoin').onclick=function(){var a=getAlias();if(!a)return;var code=$('#mpcode').value.trim().toUpperCase();if(code.length!==5){toast('El código tiene 5 letras');return}var b=this;b.disabled=true;MDB=mdb(code,false);toast('Buscando la mesa…');
+      MDB.collection('mesas').doc(code).get().then(function(d){if(!d.exists)throw {message:'No existe una mesa con ese código'};var m=d.data();if(m.estado!=='espera'&&!(m.asientos||[]).some(function(x){return x.uid===MYID}))throw {message:'Esa mesa ya empezó'};
+        return MDB.collection('mesas/'+code+'/jugadores').doc(MYID).set({alias:a,t:Date.now()})}).then(function(){mpOpen(code);render()},function(e){b.disabled=false;toast(e&&e.message&&!e.code?e.message:mpErr(e))})};
+    return}
+  var m=MP.mesa;
+  if(!m){h+='<p>'+(MP.err?esc(MP.err):MP.loaded?'Esa mesa ya no existe.':'Cargando la mesa '+esc(MP.code)+'…')+'</p><button class="btn" id="mpleave">Salir</button></div>';$('#main').innerHTML=h;$('#mpleave').onclick=function(){mpClose();go('amigos')};return}
+  if(STATIC&&MDB&&MDB.status!=='ok')h+='<p class="lockmsg">Conexión: '+esc(MDB.status)+'</p>';
+  var js=Object.keys(MP.jug).map(function(k){return {uid:k,alias:MP.jug[k].alias,t:MP.jug[k].t}}).sort(function(a,b){return a.t-b.t});
+  if(m.v&&m.v!==E.VERSION)h+='<p class="lockmsg">La mesa se creó con bots v'+esc(m.v)+' y tú tienes v'+E.VERSION+'. Todos deben tener la misma versión: recarguen la página.</p>';
+  if(MP.err)h+='<p class="lockmsg">'+esc(MP.err)+'</p>';
+  if(m.estado==='espera'){
+    var host=m.host===MYID;
+    h+='<p>Código de la mesa: <b style="font-size:28px;letter-spacing:3px">'+esc(MP.code)+'</b></p>'+(STATIC?'<div class="row"><input type="text" id="mplink" readonly style="width:420px" value="'+esc(mpLink())+'"><button class="btn" id="mpcopy">Copiar enlace</button></div><p class="legend">Manda ese enlace por WhatsApp: abre la mesa con el código puesto.'+(MP.host?' Tu pestaña es la mesa: no la cierres hasta que todos hayan descargado su mazo.':'')+'</p>':'')+'<p>Jugadores ('+js.length+' de 8; el resto serán bots):</p><ol>'+js.map(function(j){return '<li>'+esc(j.alias||'Jugador')+(j.uid===m.host?' <span class="muted">(creó la mesa)</span>':'')+'</li>'}).join('')+'</ol>'+
+      (host?'<div class="row"><button class="btn pri" id="mpstart">Empezar draft</button><span class="legend">Los jugadores quedan repartidos alrededor de la mesa, con bots entre medio.</span></div>':'<p class="legend">Esperando a que '+esc((MP.jug[m.host]||{}).alias||'quien creó la mesa')+' empiece el draft.</p>')+
+      '<div class="row" style="margin-top:12px"><button class="btn" id="mpleave">Salir de la mesa</button></div></div>';
+    $('#main').innerHTML=h;if($('#mpcopy'))$('#mpcopy').onclick=function(){copy(mpLink(),$('#mplink'))};
+    if(host)$('#mpstart').onclick=function(){var k=Math.min(8,js.length),b=this;b.disabled=true;
+      var as=js.slice(0,8).map(function(j,i){return {s:Math.round(i*8/k)%8,uid:j.uid,alias:j.alias||'Jugador'}});
+      MDB.collection('mesas').doc(MP.code).set(Object.assign({},m,{estado:'jugando',asientos:as,v:E.VERSION})).then(function(){go('draft')},function(e){b.disabled=false;toast(mpErr(e))})};
+    $('#mpleave').onclick=function(){var code=MP.code;MDB.collection('mesas/'+code+'/jugadores').doc(MYID).delete().catch(function(){});mpClose();go('amigos')};
+    return}
+  var me=mpSeat();
+  h+='<p>Mesa <b>'+esc(MP.code)+'</b> · '+(me<0?'no tienes asiento en esta mesa (empezó sin ti).':S&&S.done?'draft terminado.':'draft en curso.')+'</p><ul>'+
+    m.asientos.map(function(a){return '<li>Asiento '+(a.s+1)+': '+esc(a.alias)+(a.uid===MYID?' (tú)':'')+'</li>'}).join('')+'</ul><p class="legend">Los demás asientos son bots.</p>'+
+    '<div class="row">'+(me>=0?'<button class="btn pri" id="mpgo">'+(S&&S.done?'Armar mi mazo':'Ir al draft')+'</button>':'')+'<button class="btn" id="mpleave">'+(STATIC&&MP.host?'Cerrar la mesa':'Salir de la mesa')+'</button></div>'+(STATIC&&MP.host?'<p class="legend" style="margin-top:8px">Tu pestaña es la mesa: si la cierras antes de que todos terminen, los demás quedan esperando hasta que la vuelvas a abrir.</p>':'')+
+    '<p class="legend" style="margin-top:8px">Si sales, puedes volver con el mismo código y sigues donde ibas.</p></div>';
+  $('#main').innerHTML=h;
+  if($('#mpgo'))$('#mpgo').onclick=function(){go(S&&S.done?'deck':'draft')};
+  $('#mpleave').onclick=function(){mpClose();go('amigos')};
+}
+
+/* ---------- arranque ---------- */
+load();
+var dbTried=false;var h0=location.hash.slice(1);if(/^mesa=/.test(h0)){pendingCode=h0.slice(5).toUpperCase().slice(0,5);h0='amigos'}if(h0&&/^(draft|deck|bots|hist|new|saved|amigos)$/.test(h0))view=h0;else if(!S)view='new';
+render();
+if(window.claude&&window.claude.use){window.claude.use('downloads').then(function(d){dlCap=d}).catch(function(){});
+  var pU=window.claude.use('user').then(function(u){USER=u;if(!u)return;return Promise.all([u.id(),u.isOwner()]).then(function(r){MYID=r[0]||null;ISOWNER=!!r[1]})}).catch(function(){});
+  window.claude.use('db').then(function(d){DB=d;subscribeSaved()},function(){subscribeSaved()}).then(function(){return pU}).then(function(){dbTried=true;
+    var k=mpLocal();if(DB&&MYID&&k&&k.code)mpOpen(k.code,k);render()})}
+else{dbTried=true;subscribeSaved();MYID=netId();var k0=mpLocal();if(k0&&k0.code){mpOpen(k0.code,k0)}render()}
+window.addEventListener('resize',function(){clearTimeout(window.__rz);window.__rz=setTimeout(render,200)});
+})();
+</script>
+</body>
+</html>
