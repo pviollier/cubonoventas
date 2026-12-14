@@ -87,7 +87,7 @@ input[type=number],input[type=text]{font:inherit;padding:4px 6px;border:1px soli
 <div id="toast" class="toast"></div>
 <script src="peerjs.min.js?v=155"></script>
 <script src="data.js?v=16"></script>
-<script src="engine.js?v=40"></script>
+<script src="engine.js?v=41"></script>
 <script>
 (function(){
 'use strict';
@@ -425,7 +425,7 @@ function saveDeckDialog(){
     var rec={nombre:($('#dname').value||'').trim()||'Mazo sin nombre',fecha:new Date().toISOString(),semilla:S.seed,colores:deckColors(),
       etiqueta:deck.label||'',cartas:n,mazo:deck.main.map(function(i){return C[i].n}),banquillo:deck.side.map(function(i){return C[i].n}),
       basicas:{W:deck.basics.W,U:deck.basics.U,B:deck.basics.B,R:deck.basics.R,G:deck.basics.G},txt:deckTxt(),historial:histTxt(),version:E.VERSION};
-    deck.nombre=rec.nombre;S.nombre=rec.nombre;save();if(dl)download(fileName('mazo'),rec.txt);if(dl===2)setTimeout(function(){download(fileName('historial'),rec.historial)},600);putSaved(rec).then(function(where){box.remove();toast((where==='db'?'Mazo guardado':'Mazo guardado en este navegador')+(dl===2?' y descargados mazo e historial':dl?' y descargado':''))},function(e){b.disabled=false;b2.disabled=false;b3.disabled=false;toast('No se pudo guardar: '+(e&&e.code||'error')+(dl?' (el .txt sí se descargó)':''))});
+    deck.nombre=rec.nombre;S.nombre=rec.nombre;save();if(dl)download(fileName('mazo'),rec.txt);putSaved(rec).then(function(where){if(dl===2){box.innerHTML='<h2>Mazo guardado y descargado</h2><div class="row"><button class="btn pri" id="dhdl">Descargar historial .txt</button><button class="btn" id="dhno">Cerrar</button></div><p class="legend">El navegador deja bajar un archivo por clic: este botón baja el historial del draft.</p>';$('#dhdl').onclick=function(){download(fileName('historial'),rec.historial);box.remove()};$('#dhno').onclick=function(){box.remove()};box.scrollIntoView({behavior:'smooth'});return}box.remove();toast((where==='db'?'Mazo guardado':'Mazo guardado en este navegador')+(dl===2?' y descargados mazo e historial':dl?' y descargado':''))},function(e){b.disabled=false;b2.disabled=false;b3.disabled=false;toast('No se pudo guardar: '+(e&&e.code||'error')+(dl?' (el .txt sí se descargó)':''))});
   }
 }
 function putSaved(rec){
