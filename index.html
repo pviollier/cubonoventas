@@ -87,7 +87,7 @@ input[type=number],input[type=text]{font:inherit;padding:4px 6px;border:1px soli
 <div id="toast" class="toast"></div>
 <script src="peerjs.min.js?v=155"></script>
 <script src="data.js?v=16"></script>
-<script src="engine.js?v=39"></script>
+<script src="engine.js?v=40"></script>
 <script>
 (function(){
 'use strict';
@@ -414,17 +414,18 @@ function saveDeckDialog(){
   var box=$('#savebox');
   if(!box){box=document.createElement('div');box.className='panel';box.id='savebox';$('#main').insertBefore(box,$('#main').children[1]||null)}
   var n=deck.main.length+deck.basics.W+deck.basics.U+deck.basics.B+deck.basics.R+deck.basics.G;
-  box.innerHTML='<h2>Guardar mazo</h2><div class="row"><label>Nombre <input type="text" id="dname" style="width:320px" maxlength="80"></label><button class="btn pri" id="dsave">Guardar</button><button class="btn" id="dsavedl">Guardar y descargar .txt</button><button class="btn" id="dcancel">Cancelar</button></div><p class="legend">'+n+' cartas en el mazo. Se guarda con tu banquillo y el historial completo del draft.</p>';
+  box.innerHTML='<h2>Guardar mazo</h2><div class="row"><label>Nombre <input type="text" id="dname" style="width:320px" maxlength="80"></label><button class="btn pri" id="dsave">Guardar</button><button class="btn" id="dsavedl">Guardar y descargar .txt</button><button class="btn" id="dsavedl2">Guardar y descargar mazo + historial</button><button class="btn" id="dcancel">Cancelar</button></div><p class="legend">'+n+' cartas en el mazo. Se guarda con tu banquillo y el historial completo del draft.</p>';
   $('#dname').value=nameOrSuggest()||deck.label||'';$('#dname').focus();
   $('#dcancel').onclick=function(){box.remove()};
   $('#dsave').onclick=function(){doSave(false)};
   $('#dsavedl').onclick=function(){doSave(true)};
+  $('#dsavedl2').onclick=function(){doSave(2)};
   function doSave(dl){
-    var b=$('#dsave'),b2=$('#dsavedl');b.disabled=true;b2.disabled=true;
+    var b=$('#dsave'),b2=$('#dsavedl'),b3=$('#dsavedl2');b.disabled=true;b2.disabled=true;b3.disabled=true;
     var rec={nombre:($('#dname').value||'').trim()||'Mazo sin nombre',fecha:new Date().toISOString(),semilla:S.seed,colores:deckColors(),
       etiqueta:deck.label||'',cartas:n,mazo:deck.main.map(function(i){return C[i].n}),banquillo:deck.side.map(function(i){return C[i].n}),
       basicas:{W:deck.basics.W,U:deck.basics.U,B:deck.basics.B,R:deck.basics.R,G:deck.basics.G},txt:deckTxt(),historial:histTxt(),version:E.VERSION};
-    deck.nombre=rec.nombre;S.nombre=rec.nombre;save();if(dl)download(fileName('mazo'),rec.txt);putSaved(rec).then(function(where){box.remove();toast((where==='db'?'Mazo guardado':'Mazo guardado en este navegador')+(dl?' y descargado':''))},function(e){b.disabled=false;b2.disabled=false;toast('No se pudo guardar: '+(e&&e.code||'error')+(dl?' (el .txt sí se descargó)':''))});
+    deck.nombre=rec.nombre;S.nombre=rec.nombre;save();if(dl)download(fileName('mazo'),rec.txt);if(dl===2)setTimeout(function(){download(fileName('historial'),rec.historial)},600);putSaved(rec).then(function(where){box.remove();toast((where==='db'?'Mazo guardado':'Mazo guardado en este navegador')+(dl===2?' y descargados mazo e historial':dl?' y descargado':''))},function(e){b.disabled=false;b2.disabled=false;b3.disabled=false;toast('No se pudo guardar: '+(e&&e.code||'error')+(dl?' (el .txt sí se descargó)':''))});
   }
 }
 function putSaved(rec){

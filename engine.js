@@ -2,7 +2,7 @@
    Sin DOM: lo usan la página (window.Engine) y las simulaciones en Node. */
 (function (root) {
   'use strict';
-  var VERSION = '1.37';
+  var VERSION = '1.38';
   var CARDS = (typeof CUBE_CARDS !== 'undefined') ? CUBE_CARDS : require('./data.js');
   var ORD = 'WUBRG';
   var OPTS = ['WU', 'UB', 'BR', 'RG', 'GW', 'WB', 'UR', 'BG', 'RW', 'UG', 'W', 'U', 'B', 'R', 'G'];
