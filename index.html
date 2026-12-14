@@ -87,7 +87,7 @@ input[type=number],input[type=text]{font:inherit;padding:4px 6px;border:1px soli
 <div id="toast" class="toast"></div>
 <script src="peerjs.min.js?v=155"></script>
 <script src="data.js?v=16"></script>
-<script src="engine.js?v=41"></script>
+<script src="engine.js?v=42"></script>
 <script>
 (function(){
 'use strict';
@@ -258,7 +258,7 @@ function rDeck(){
   var total=deck.main.length+nBas,cr=spells.filter(function(i){return C[i].cr}).length;
   var curve=[0,0,0,0,0,0,0];spells.forEach(function(i){curve[Math.min(6,C[i].m)]++});
   var mx=Math.max.apply(null,curve.concat([1]));
-  var h='<div class="panel"><div class="row" style="justify-content:space-between"><h2>Mi mazo: '+total+' cartas <span class="muted">· '+spells.length+' hechizos ('+cr+' criaturas) · '+(lands.length+nBas)+' tierras</span></h2>'+
+  var h=(pendHist?'<div class="panel" style="border-color:var(--acc)"><div class="row"><b>Mazo guardado y descargado.</b><button class="btn pri" id="dhdl">Descargar historial .txt</button><button class="btn" id="dhno">No, gracias</button><span class="legend">El navegador deja bajar un archivo por clic.</span></div></div>':'')+'<div class="panel"><div class="row" style="justify-content:space-between"><h2>Mi mazo: '+total+' cartas <span class="muted">· '+spells.length+' hechizos ('+cr+' criaturas) · '+(lands.length+nBas)+' tierras</span></h2>'+
     '<div class="row"><button class="btn" id="auto">Armar automático</button><button class="btn" id="clear">Todo al banquillo</button><button class="btn" id="exp">Exportar mazo .txt</button><button class="btn" id="exph">Exportar historial .txt</button><button class="btn pri" id="savedeck">Guardar mazo</button></div></div>'+
     (deck.label?'<p class="muted" style="margin:4px 0">Propuesta automática: '+esc(deck.label)+'. Ajústala a tu gusto.</p>':'')+
     '<div class="row" style="align-items:flex-end;gap:30px;margin:6px 0 18px"><div><div class="legend">Curva de maná (sin tierras)</div><div class="curve">';
@@ -273,6 +273,7 @@ function rDeck(){
   $('#main').innerHTML=h;
   $('#auto').onclick=function(){deck=autoDeck();save();render()};
   $('#savedeck').onclick=saveDeckDialog;
+  if($('#dhdl')){$('#dhdl').onclick=function(){var x=pendHist;pendHist=null;download(x.f,x.t);render()};$('#dhno').onclick=function(){pendHist=null;render()}}
   $('#clear').onclick=function(){deck=emptyDeck();save();render()};
   $('#exp').onclick=function(){var t=deckTxt();$('#expbox h2').textContent='Exportar mazo';showExport('#expbox','#exptxt',t,fileName('mazo'))};
   $('#exph').onclick=function(){$('#expbox h2').textContent='Historial del draft';showExport('#expbox','#exptxt',histTxt(),fileName('historial'))};
@@ -405,7 +406,7 @@ function histTxt(){
 
 
 /* ---------- mazos guardados ---------- */
-var DB=null, dbState='cargando', saved=[], savedErr='';
+var pendHist=null,DB=null, dbState='cargando', saved=[], savedErr='';
 var LKEY='cubonoventas-mazos-v1';
 function localSaved(){try{return JSON.parse(localStorage.getItem(LKEY)||'[]')}catch(e){return []}}
 function localPut(list){try{localStorage.setItem(LKEY,JSON.stringify(list))}catch(e){}}
@@ -425,7 +426,7 @@ function saveDeckDialog(){
     var rec={nombre:($('#dname').value||'').trim()||'Mazo sin nombre',fecha:new Date().toISOString(),semilla:S.seed,colores:deckColors(),
       etiqueta:deck.label||'',cartas:n,mazo:deck.main.map(function(i){return C[i].n}),banquillo:deck.side.map(function(i){return C[i].n}),
       basicas:{W:deck.basics.W,U:deck.basics.U,B:deck.basics.B,R:deck.basics.R,G:deck.basics.G},txt:deckTxt(),historial:histTxt(),version:E.VERSION};
-    deck.nombre=rec.nombre;S.nombre=rec.nombre;save();if(dl)download(fileName('mazo'),rec.txt);putSaved(rec).then(function(where){if(dl===2){box.innerHTML='<h2>Mazo guardado y descargado</h2><div class="row"><button class="btn pri" id="dhdl">Descargar historial .txt</button><button class="btn" id="dhno">Cerrar</button></div><p class="legend">El navegador deja bajar un archivo por clic: este botón baja el historial del draft.</p>';$('#dhdl').onclick=function(){download(fileName('historial'),rec.historial);box.remove()};$('#dhno').onclick=function(){box.remove()};box.scrollIntoView({behavior:'smooth'});return}box.remove();toast((where==='db'?'Mazo guardado':'Mazo guardado en este navegador')+(dl===2?' y descargados mazo e historial':dl?' y descargado':''))},function(e){b.disabled=false;b2.disabled=false;b3.disabled=false;toast('No se pudo guardar: '+(e&&e.code||'error')+(dl?' (el .txt sí se descargó)':''))});
+    deck.nombre=rec.nombre;S.nombre=rec.nombre;save();if(dl)download(fileName('mazo'),rec.txt);putSaved(rec).then(function(where){if(dl===2){pendHist={f:fileName('historial'),t:rec.historial};box.remove();render();window.scrollTo(0,0);toast('Mazo guardado y descargado: falta el historial');return}box.remove();toast((where==='db'?'Mazo guardado':'Mazo guardado en este navegador')+(dl===2?' y descargados mazo e historial':dl?' y descargado':''))},function(e){b.disabled=false;b2.disabled=false;b3.disabled=false;toast('No se pudo guardar: '+(e&&e.code||'error')+(dl?' (el .txt sí se descargó)':''))});
   }
 }
 function putSaved(rec){
