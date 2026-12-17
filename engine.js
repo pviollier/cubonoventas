@@ -2,7 +2,7 @@
    Sin DOM: lo usan la página (window.Engine) y las simulaciones en Node. */
 (function (root) {
   'use strict';
-  var VERSION = '1.40';
+  var VERSION = '1.41';
   var CARDS = (typeof CUBE_CARDS !== 'undefined') ? CUBE_CARDS : require('./data.js');
   var ORD = 'WUBRG';
   var OPTS = ['WU', 'UB', 'BR', 'RG', 'GW', 'WB', 'UR', 'BG', 'RW', 'UG', 'W', 'U', 'B', 'R', 'G'];
@@ -18,7 +18,7 @@
     R: 'Mono rojo: agresivo', G: 'Mono verde: rampeo'
   };
   // parámetros afinados con simulaciones
-  var P = { T0: 46, T1: 30, lam: 0.25, gamma: 1, sig: 5, noise: 2.0, bias: 10, arch: 3.5, mono: 3.5, Tend: 0.35, fit: 0.1, rel: 0, Tstart: 22, crowd: 0, pref: 60, negN: 8, flatN: 3, flatMin: 0.5, lane: 0, laneCal: 1, laneMono: 1, laneLate: 0.6, oneSrc: 8, swCr: 14, cost: 6, eff: 3, tri: 5, accN: 4, v2: 0, sigFix: 1, relFloor: 0.9, relN: 12, v2m: 1, favB: 8, favEnd: 30, sigCal: 0, prefEnd: 0, planW: 40, planCap: 35, planK: 2.2, planNoCore: 0.7, planStart: 3, planFull: 22, sacW: 25, dom: 2, weakEng: 0.35, wheel: 1, deckFix: 1, wfArtLo: 0, thinPen: 25, planDeckB: 80, sacDeck: 0, swSmall: 0, feedFit: 0.5, needF: 3, spec: 1, specEnd: 30, plsW: 0.15, plsCap: 1.5, prefMin: 0, favIn: 3, favLo: 0, wfQuake: 1, wfDisk: 1, swOwn: 1, swOwnT: 4, swOwnK: 2.5, swOwnCap: 12, splN: 2, pingW: 35, pingK: 2, pingCr: 1, pingCap: 0, pingDeck: 1, geddW: 25, geddN: 6, geddFeed: 0.4, geddBig: 0.5, poxD: 22, wfTok: 1, aurW: 20, aurK: 5, madW: 30, madK: 3, antW: 25, swFlex: 0.5, discW: 25, discK: 4, discDeck: 0.5, haloGW: 10, pDeckB: 0, deedRec: 1, antK: 3, pFeed: 0.4, pDeck: 1, spl2: 80, fit2: 0, sig2: 3, sigMin: 0.2, sigN: 30, sigCap: 60, pcap1: 0.4, pcap2: 0.7, d0: 0.1, d1: 0.75, dN: 25, laneEnd: 9, laneR: [1, 0.6, 0.3], gs: 2, gsArch: 0.25, gsSyn: 0.25 };
+  var P = { T0: 46, T1: 30, lam: 0.25, gamma: 1, sig: 5, noise: 2.0, bias: 10, arch: 3.5, mono: 3.5, Tend: 0.35, fit: 0.1, rel: 0, Tstart: 22, crowd: 0, pref: 60, negN: 8, flatN: 3, flatMin: 0.5, lane: 0, laneCal: 1, laneMono: 1, laneLate: 0.6, oneSrc: 8, swCr: 14, cost: 6, eff: 3, tri: 5, accN: 4, v2: 0, sigFix: 1, relFloor: 0.9, relN: 12, v2m: 1, favB: 8, favEnd: 30, sigCal: 0, prefEnd: 0, planW: 40, planCap: 35, planK: 2.2, planNoCore: 0.7, planStart: 3, planFull: 22, sacW: 25, dom: 2, weakEng: 0.35, wheel: 1, deckFix: 1, wfArtLo: 0, thinPen: 25, planDeckB: 80, sacDeck: 0, swSmall: 0, feedFit: 0.5, needF: 3, spec: 1, specEnd: 30, plsW: 0.15, plsCap: 1.5, prefMin: 0, favIn: 3, favLo: 0, wfQuake: 1, wfDisk: 1, swOwn: 1, swOwnT: 4, swOwnK: 2.5, swOwnCap: 12, splN: 2, pingW: 35, pingK: 2, pingCr: 1, pingCap: 0, pingDeck: 1, geddW: 25, geddN: 6, geddFeed: 0.4, geddBig: 0.5, poxD: 22, wfTok: 1, aurW: 20, aurK: 5, madW: 30, madK: 3, antW: 25, swFlex: 0.5, discW: 25, discK: 4, discDeck: 0.5, haloGW: 10, pDeckB: 0, deedRec: 1, antK: 3, pFeed: 0.4, pDeck: 1, spl2: 80, fit2: 0, sig2: 3, sigMin: 0.2, sigN: 30, sigCap: 60, pcap1: 0.4, pcap2: 0.7, d0: 0.1, d1: 0.75, dN: 25, laneEnd: 9, laneR: [1, 0.6, 0.3], gs: 2, gsArch: 0.25, gsSyn: 0.25, wfRockMin: 3 };
   // calibrados con simulaciones para que los colores y los pares salgan parejos (11 dic 2026)
   var COLADJ = { W: 0.1, U: 0.79, B: -0.85, R: -1.1, G: 1.05 }, OPTADJ = {};
   OPTS.forEach(function (o) { OPTADJ[o] = 0; });
@@ -809,8 +809,9 @@
         var keep = NOPLAN; NOPLAN = true; try { d = buildDeck(pool, o); } finally { NOPLAN = keep; }
         d.score = rescore(d, o, false);
         if (P.planW && o.indexOf('R') >= 0 && context(pool, o).t.wf) {
-          var d2 = buildDeck(pool, o); d2.score = rescore(d2, o, false) + P.planDeckB * wfCm(context(d2.main, o));
-          if (d2.score > d.score) d = d2;
+          var d2 = buildDeck(pool, o), c2 = context(d2.main, o); d2.score = rescore(d2, o, false) + P.planDeckB * wfCm(c2);
+          // Wildfire entra solo si el mazo de verdad es de Wildfire (piedras), no como carta suelta en un mazo de criaturas
+          if (d2.score > d.score && (!P.wfRockMin || (c2.t.rock || 0) >= P.wfRockMin)) d = d2;
         }
       }
       if (!best || d.score > best.score) best = d;
