@@ -2,7 +2,7 @@
    Sin DOM: lo usan la página (window.Engine) y las simulaciones en Node. */
 (function (root) {
   'use strict';
-  var VERSION = '1.41';
+  var VERSION = '1.42';
   var CARDS = (typeof CUBE_CARDS !== 'undefined') ? CUBE_CARDS : require('./data.js');
   var ORD = 'WUBRG';
   var OPTS = ['WU', 'UB', 'BR', 'RG', 'GW', 'WB', 'UR', 'BG', 'RW', 'UG', 'W', 'U', 'B', 'R', 'G'];
@@ -658,10 +658,13 @@
           if ((pq >= 3 && srcs[q] < 9) || (pq === 2 && dblN[q] >= 2 && srcs[q] < 8)) { pen[x.c.i] = (pen[x.c.i] || 0) + (pq >= 3 ? 25 : 12); bad = true; }
         }
       });
-      // barridos simétricos fuera de mazos con muchas criaturas propias
-      var crN = 0; chosen.forEach(function (x) { if (x.c.cr || x.c.tgs.tok) crN++; });
-      if (P.swCr && crN >= P.swCr) chosen.forEach(function (x) { var g = x.c.tgs; if (g.sweep && !g.windsaura && !(P.swSmall && g.small)) { pen[x.c.i] = (pen[x.c.i] || 0) + 30 * (SWFLEX[x.c.n] ? P.swFlex : 1); bad = true; } });
       if (bad) return buildDeck(pool, o, pen, depth + 1);
+    }
+    // barridos simétricos fuera de mazos con muchas criaturas propias (también después de rearmar por fuentes: antes en la 3.ª vuelta se colaba Wrath)
+    if (depth < 4) {
+      var crN = 0, swBad = false; chosen.forEach(function (x) { if (x.c.cr || x.c.tgs.tok) crN++; });
+      if (P.swCr && crN >= P.swCr) chosen.forEach(function (x) { var g = x.c.tgs; if (g.sweep && !g.windsaura && !(P.swSmall && g.small) && !(depth >= 2 && SWFLEX[x.c.n])) { pen[x.c.i] = (pen[x.c.i] || 0) + 30 * (SWFLEX[x.c.n] ? P.swFlex : 1); swBad = true; } });
+      if (swBad) return buildDeck(pool, o, pen, depth + 1);
     }
     var score = 0;
     chosen.forEach(function (x) { score += Math.max(0, x.v - 40); });
