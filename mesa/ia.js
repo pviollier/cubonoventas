@@ -71,7 +71,7 @@ var REGLAS=[
 '- Recién llegadas no atacan ni usan habilidades con girar, salvo haste. Criaturas y sorceries, solo en tu turno.',
 '- Contrarrestar: lanza tu hechizo con efecto {"t":"mover","id":<el de la pila>,"a":"cementerio"}. Si el rival puede pagar, usa primero pregunta.',
 '- Si terminas con más de 7 cartas, descarta antes de fin_turno. Al final de tu turno resuelve los "al final del turno" (Thran Quarry, Ball Lightning).',
-'- No le reveles al rival tu mano ni tu plan. En "decir" y "pregunta" habla en español de Chile, breve y natural; di "daño directo", "madness" y "mill", y deja en inglés los nombres de las cartas.'
+'- No le reveles al rival tu mano ni tu plan. En "decir" y "pregunta" habla en español neutro de Chile, breve y natural, sin muletillas ni modismos: nunca "po", "cachai", "weón" ni parecidos; di "daño directo", "madness" y "mill", y deja en inglés los nombres de las cartas.'
 ].join('\n');
 var MOTIVO={
  turno:'Es tu turno. Juégalo.',
