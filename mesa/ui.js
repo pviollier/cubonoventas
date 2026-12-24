@@ -82,7 +82,7 @@ function prep(){
   if(!am)h+='<label for="alias">Tu nombre</label><input id="alias" maxlength="20" placeholder="Jugador" value="'+esc(P.alias||lee('cubonoventas-mesa-alias')||'')+'"><label for="parte">Parte</label><select id="parte"><option value="">Al azar</option><option value="0">Yo</option>'+(P.modo==='claude'?'<option value="1">Claude</option>':'')+'</select>';
   h+='<div class="fila fin"><button class="pri" data-p="empezar">'+(am?'Abrir la mesa':'Repartir')+'</button></div></section></div>';
   h+='<section class="caja propias"><div><h2>Imágenes de las cartas</h2><p class="nota">'+(nImg?'Tienes '+nImg+' cartas con imagen en este navegador.':'Si ya tienes las imágenes en tu computador, cárgalas aquí. Cada archivo debe llamarse como la carta. Se quedan en este navegador y no se suben a ninguna parte.')+'</p></div><div class="fila"><label class="boton" for="imgcar">Elegir carpeta</label><input type="file" id="imgcar" webkitdirectory multiple><label class="boton" for="imgarc">Elegir archivos</label><input type="file" id="imgarc" accept="image/*" multiple>'+(nImg?'<button data-p="sinimg">Quitarlas</button>':'')+'</div></section>';
-  h+='<p class="nota">'+(ESTATICA?'Para jugar contra Claude hay que abrir la mesa en claude.ai. ':'Para jugar con otra persona sin cuentas, usen la <a href="https://pviollier.github.io/cubonoventas/mesa/">mesa pública</a>. ')+'Las cartas llevan una nota breve; el texto oficial está en el enlace a Scryfall de cada una.</p></main>';
+  h+='<p class="nota">'+(ESTATICA?'Para jugar contra Claude hay que abrir la mesa en claude.ai. ':'Para jugar con otra persona sin cuentas, usen la <a href="https://pviollier.github.io/cubonoventas/mesa/">mesa pública</a>. ')+'Las cartas llevan una nota breve; el texto oficial está en el enlace a Scryfall de cada una.'+(ESTATICA?'':' Tus partidas y lo que escribes en ellas se guardan en esta página para que Claude pueda leerlas desde el proyecto.')+'</p></main>';
   app.innerHTML=h;[].forEach.call(app.querySelectorAll('[data-m]'),function(b){b.className=b.dataset.m===P.modo?'on':''});
   if($('#modelo'))$('#modelo').value=modelo;var on=$('#l1 .on');if(on)$('#l1').scrollTop=on.offsetTop-$('#l1').offsetTop-80}
 app.addEventListener('input',function(e){if(e.target.id==='busca'){P.busca=e.target.value;prep();var b=$('#busca');b.focus();b.setSelectionRange(99,99)}if(e.target.id==='alias')P.alias=e.target.value;if(e.target.id==='cod')P.cod=e.target.value;if(e.target.id==='modelo')modelo=e.target.value});
@@ -119,7 +119,12 @@ function trasRespuesta(){if(!S)return;if(U.finTurno){U.finTurno=false;return pas
   var t=S.stack[S.stack.length-1],c=S.cards[t];if(t&&c.ctl===0&&!c.habil&&(c.fd||M.permanente(M.dat(c)))){M.act(S,0,{t:'resolver',id:t});if(rival)rival.toco();guarda()}pinta()}
 
 /* ---------- acciones ---------- */
-function guarda(){if(red&&!red.anf)return;if(!S)return;pone(K,{S:S,cod:red&&red.cod});if(red)red.manda({t:'vista',V:M.vista(S,1)})}
+/* Copia privada de la partida en curso, para que Claude lea desde el proyecto lo que se escribió en la mesa. */
+var relojDb=0;
+function respalda(s){if(!db||!s||s.modo==='amigo')return;if(!s.pid)s.pid='curso'+Date.now();
+  var reg=s.log.map(function(l){return 'T'+l.n+' '+(l.s==null?'':s.seats[l.s].name+(l.d?' dice: ':' '))+l.x}).join('\n');
+  db.collection('partidas').doc(s.pid).set({fecha:new Date().toISOString(),estado:'en curso',mio:s.seats[0].mazo,claude:s.secreto||'',modo:s.modo,turnos:s.tn,registro:reg.slice(-150000),plan:s.ia&&s.ia.plan?s.ia.plan.map(function(q){return 'T'+q.n+': '+q.x}).join('\n').slice(-40000):''}).catch(function(){})}
+function guarda(){if(red&&!red.anf)return;if(!S)return;if(db&&!relojDb)relojDb=setTimeout(function(){relojDb=0;if(S){respalda(S);pone(K,{S:S,cod:red&&red.cod})}},8000);pone(K,{S:S,cod:red&&red.cod});if(red)red.manda({t:'vista',V:M.vista(S,1)})}
 function haz(a,callado){
   if(red&&!red.anf){red.manda({t:'act',a:a})||toast('Sin conexión con la mesa');return ''}
   if(rival&&rival.ocupado()&&a.t!=='decir'){toast('Espera a que Claude termine, o detenlo.');return 'ocupado'}
@@ -382,5 +387,5 @@ if(window.indexedDB)traeImg();
 window.MESA_PRUEBA={S:function(){return S},V:function(){return V},pon:function(s){S=s;guarda();pinta()}};
 prep();
 if(ESTATICA){var hm=/#mesa=([A-Za-z0-9]{5})/.exec(location.hash);if(hm){P.modo='amigo';P.cod=hm[1].toUpperCase();prep()}}
-else{window.claude.use('sample').then(function(x){sample=x;if(!x&&!V)toast('Esta vista no permite que juegue Claude. Ábrela en claude.ai.')});window.claude.use('db').then(function(x){db=x;if(V)pinta()})}
+else{window.claude.use('sample').then(function(x){sample=x;if(!x&&!V)toast('Esta vista no permite que juegue Claude. Ábrela en claude.ai.')});window.claude.use('db').then(function(x){db=x;if(!x)return;if(V)pinta();var g=S?{S:S}:lee(K);if(g&&g.S){respalda(g.S);if(!S)pone(K,g)}})}
 })();
