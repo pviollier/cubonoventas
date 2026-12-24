@@ -8,6 +8,7 @@ var CARTAS=root.MESA_CARTAS||(typeof require==='function'?require('./cartas.node
 var POR={};CARTAS.forEach(function(c){POR[c.n]=c});
 [['Plains','W'],['Island','U'],['Swamp','B'],['Mountain','R'],['Forest','G']].forEach(function(b){
   POR[b[0]]={n:b[0],t:'Basic Land — '+b[0],m:0,mn:[b[1]],bas:1}});
+var FASES=['untap','upkeep','draw','main1','combat','main2','end'];
 var ZONAS=['hand','lib','grave','exile','field'],NZ={hand:'la mano',lib:'la biblioteca',grave:'el cementerio',exile:'el exilio',field:'la mesa',stack:'la pila'};
 function azar(n){return Math.floor(Math.random()*n)}
 function mezclar(a){for(var i=a.length-1;i>0;i--){var j=azar(i+1),t=a[i];a[i]=a[j];a[j]=t}return a}
@@ -70,24 +71,31 @@ function fr(S,id){
 
 /* ---------- maná ---------- */
 function simbolos(coste){return (String(coste||'').match(/\{[^}]+\}/g)||[]).map(function(x){return x.slice(1,-1).toUpperCase()})}
-// ¿Alcanza lo girado (más la reserva) para el coste? Devuelve '' si alcanza, o el motivo.
-function pago(S,s,ids,coste,x){
+// Calcula un pago: {e:motivo} si no alcanza; si alcanza, {sobra:maná que queda en la reserva, duele:[[id,daño]]}.
+function calcula(S,s,ids,coste,x){
   var u=[],gen=0,pips=[],P=S.seats[s],i;
   for(i=0;i<ids.length;i++){var c=S.cards[ids[i]],d=c&&dat(c);
-    if(!c||P.field.indexOf(ids[i])<0)return 'no controla '+(c?nom(c):ids[i]);
-    if(!d.mn||c.fd)return nom(c)+' no da maná';
-    if(c.tap)return nom(c)+' ya está girada';
-    if(ids.indexOf(ids[i])!==i)return nom(c)+' está repetida';
-    if(criatura(c)&&c.sick&&!tiene(S,c.id,'haste'))return nom(c)+' acaba de entrar y no puede girarse';
-    d.mn.forEach(function(q){u.push(q)});
-    auras(S,c.id).forEach(function(a){if(S.cards[a].n==='Wild Growth')u.push('G');if(S.cards[a].n==='Fertile Ground')u.push('WUBRG')});
+    if(!c||P.field.indexOf(ids[i])<0)return {e:'no controla '+(c?nom(c):ids[i])};
+    if(!d.mn||c.fd)return {e:nom(c)+' no da maná'};
+    if(c.tap)return {e:nom(c)+' ya está girada'};
+    if(ids.indexOf(ids[i])!==i)return {e:nom(c)+' está repetida'};
+    if(criatura(c)&&c.sick&&!tiene(S,c.id,'haste'))return {e:nom(c)+' acaba de entrar y no puede girarse'};
+    d.mn.forEach(function(q){u.push({c:q,id:c.id})});
+    auras(S,c.id).forEach(function(a){if(S.cards[a].n==='Wild Growth')u.push({c:'G'});if(S.cards[a].n==='Fertile Ground')u.push({c:'WUBRG'})});
     if(d.mc)gen+=d.mc}
-  (P.pool||'').split('').forEach(function(q){u.push(q)});
+  (P.pool||'').split('').forEach(function(q){u.push({c:q,r:1})});
   simbolos(coste).forEach(function(q){if(q==='X')gen+=+x||0;else if(/^\d+$/.test(q))gen+=+q;else if('WUBRG'.indexOf(q)>=0)pips.push(q);else gen++});
-  if(u.length<gen+pips.length)return 'paga '+u.length+' de maná y el coste es '+(gen+pips.length);
-  var usado=u.map(function(){return false});
-  function enc(k){if(k===pips.length)return true;for(var j=0;j<u.length;j++)if(!usado[j]&&u[j].indexOf(pips[k])>=0){usado[j]=true;if(enc(k+1))return true;usado[j]=false}return false}
-  return enc(0)?'':'faltan colores para '+coste}
+  if(u.length<gen+pips.length)return {e:'paga '+u.length+' de maná y el coste es '+(gen+pips.length)};
+  function pena(z,k){return z.id&&dolor(dat(S.cards[z.id]),k)?2:z.r?0:1}
+  function enc(k){if(k===pips.length)return true;
+    return u.filter(function(z){return !z.u&&z.c.indexOf(pips[k])>=0}).sort(function(a,b){return pena(a,pips[k])-pena(b,pips[k])||a.c.length-b.c.length}).some(function(z){z.u=pips[k];if(enc(k+1))return true;z.u=null;return false})}
+  if(!enc(0))return {e:'faltan colores para '+coste};
+  u.filter(function(z){return !z.u}).sort(function(a,b){return (b.r||0)-(a.r||0)}).slice(0,gen).forEach(function(z){z.u=z.c.indexOf('C')>=0?'C':z.c[0]});
+  return {sobra:u.filter(function(z){return !z.u}).map(function(z){return z.c.indexOf('C')>=0?'C':z.c[0]}).join(''),duele:u.filter(function(z){return z.id&&z.u&&dolor(dat(S.cards[z.id]),z.u)}).map(function(z){return z.id})}}
+function pago(S,s,ids,coste,x){return calcula(S,s,ids,coste,x).e||''}
+// tierras y fuentes que cobran 1 vida al dar ese color
+function dolor(d,k){if(!d.mn)return false;if(['Barbarian Ring','Cephalid Coliseum','Elves of Deep Shadow','Phyrexian Lens'].indexOf(d.n)>=0)return true;return k!=='C'&&d.mn[0].length>2&&d.mn[0].indexOf('C')>=0&&!/^Tainted/.test(d.n)}
+function alGirar(S,s,id){var k=S.cards[id];if(k.n==='City of Brass')vida(S,s,-1,k.n);if(k.n==='Gemstone Mine'){k.cnt=k.cnt||{};k.cnt.mining=(k.cnt.mining||1)-1;if(k.cnt.mining<=0){anota(S,s,'sacrifica Gemstone Mine');mover(S,id,'grave')}}}
 function nom(c){return c.fd?'una carta boca abajo':c.n}
 function manaLibre(S,s){return S.seats[s].field.reduce(function(a,id){var c=S.cards[id],d=dat(c);return a+(c&&d.mn&&!c.tap&&!c.fd&&!(criatura(c)&&c.sick)?d.mn.length-(d.mc||0):0)},0)+(S.seats[s].pool||'').length}
 
@@ -113,7 +121,7 @@ function mover(S,id,a,op){
   else{var z=S.seats[dueno][a];if(a==='lib'&&op.pos!=='bottom'){z.splice(Math.max(0,+op.pos||0),0,id)}else z.push(id)}
   return w}
 function rebaraja(S,s){ // nuevos ids: nadie puede seguir una carta conocida dentro de la biblioteca
-  var P=S.seats[s];P.lib=mezclar(P.lib.map(function(id){var c=S.cards[id],n=nid(S);delete S.cards[id];c.id=n;S.cards[n]=c;return n}));P.look=null}
+  var P=S.seats[s];var v=P.lib;P.lib=mezclar(v.map(function(id){var c=S.cards[id],n=nid(S);c.id=n;S.cards[n]=c;return n}));v.forEach(function(id){delete S.cards[id]});P.look=null}
 function destruye(S,id,porque){
   var c=S.cards[id];if(!c)return;
   if(c.regen){c.regen--;c.tap=true;c.dmg=0;delete c.atk;delete c.blk;anota(S,null,nom(c)+' se regenera');return}
@@ -146,18 +154,19 @@ function combate(S){
     auras(S,x).forEach(function(a){if(dat(S.cards[a]).ll)vida(S,donde(S,a).s,n,S.cards[a].n)})}
   if(hayFS)pega(1);pega(2);
   finCombate(S);return ''}
-function finCombate(S){campo(S).forEach(function(x){var c=S.cards[x];delete c.atk;delete c.blk;delete c.bloqueada});S.fase='main2';S.atq=false;S.blqOk=false}
+function finCombate(S){campo(S).forEach(function(x){var c=S.cards[x];delete c.atk;delete c.blk;delete c.bloqueada});S.fase='main2';S.atq=false;S.blqOk=false;S.seats.forEach(function(P){P.pool=''})}
 function vida(S,s,d,por){S.seats[s].life+=d;anota(S,null,S.seats[s].name+(d<0?' pierde '+(-d):' gana '+d)+' de vida'+(por?' ('+por+')':'')+': '+S.seats[s].life)}
 
 /* ---------- turnos ---------- */
-function finTurno(S){campo(S).forEach(function(x){var c=S.cards[x];delete c.dmg;delete c.mod;delete c.regen;delete c.atk;delete c.blk;delete c.bloqueada;delete c.kw;delete c.anim;if(!c.fijo)delete c.pt});S.atq=false;S.blqOk=false;S.seats.forEach(function(P){P.pool=''})}
+function finTurno(S){campo(S).forEach(function(x){var c=S.cards[x];delete c.dmg;delete c.mod;delete c.regen;delete c.atk;delete c.blk;delete c.bloqueada;delete c.kw;delete c.anim;if(!c.fijo)delete c.pt});S.atq=false;S.blqOk=false;S.seats.forEach(function(P){P.pool=''});S.fl=[]}
 function inicioTurno(S,s){
   S.turn=s;S.tn++;S.fase='main1';var P=S.seats[s];P.tierras=0;
   P.field.forEach(function(x){var c=S.cards[x],d=dat(c);c.sick=false;
     if(c.tap&&!c.nunt&&!(d.nu&&!c.fd))c.tap=false});
   anota(S,null,'── Turno '+S.tn+': '+P.name+' ──');S.log[S.log.length-1].t=1;
-  avisos(S,s,'up').forEach(function(n){anota(S,null,'Mantención: '+n)});
-  var r=robar(S,s,1);if(r.length)anota(S,s,'roba',{s:s,x:'robas '+S.cards[r[0]].n})}
+  var av=avisos(S,s,'up');av.forEach(function(n){anota(S,null,'Mantención: '+n)});
+  S.porRobar=true;if(av.length)S.fase='upkeep';else robaTurno(S,s)} // con algo en la mantención, la carta del turno espera
+function robaTurno(S,s){S.porRobar=false;var r=robar(S,s,1);if(r.length)anota(S,s,'roba',{s:s,x:'robas '+S.cards[r[0]].n})}
 // cartas con algo que hacer en la mantención (up) o al final del turno (en)
 function avisos(S,s,k){
   var r=[];S.seats.forEach(function(P,i){P.field.forEach(function(x){var c=S.cards[x],d=dat(c);if(c.fd||!d[k])return;
@@ -174,7 +183,8 @@ function avisos(S,s,k){
 function num(v,a,b){v=Math.round(+v);if(!isFinite(v))v=0;return Math.max(a,Math.min(b,v))}
 function txt(v,n){return String(v==null?'':v).replace(/\s+/g,' ').slice(0,n||200)}
 // by: asiento que actúa. Devuelve '' o un mensaje de error. Nunca lanza por datos raros de afuera.
-function act(S,by,a){
+function act(S,by,a){var e=act0(S,by,a);if(S.fl&&S.fl.length)S.fl=S.fl.filter(function(q){function ok(x){if(/^s[01]$/.test(x))return !!S.seats[+x[1]];var w=S.cards[x]&&donde(S,x);return w&&(w.z==='field'||w.z==='stack'||w.z==='grave')}return ok(q.de)&&ok(q.a)});return e}
+function act0(S,by,a){
   if(!a||typeof a!=='object'||(by!==0&&by!==1)||!S.seats[by])return 'Acción inválida';
   var P=S.seats[by],yo=P.name,c=a.id!=null?S.cards[a.id]:null,w=c?donde(S,a.id):null,ids=Array.isArray(a.ids)?a.ids.filter(function(x,i,l){return typeof x==='string'&&S.cards[x]&&l.indexOf(x)===i}):[];
   if(a.id!=null&&!w)return 'Esa carta ya no está';
@@ -192,6 +202,7 @@ function act(S,by,a){
     else{var priv=(w.z==='hand'||w.z==='lib')&&(z==='hand'||z==='lib')||a.fd;
       var quien=w.s===by||w.z==='stack'?by:by;
       anota(S,quien,'mueve '+(priv?'una carta':nom(c))+' de '+NZ[w.z]+' a '+NZ[z]+(z==='lib'?(a.pos==='bottom'?' (al fondo)':' (arriba)'):''),priv?{s:w.s,x:'mueves '+c.n+' de '+NZ[w.z]+' a '+NZ[z]}:null)}
+    if(w.z==='lib'&&typeof P.look==='number'&&(z!=='lib'||a.pos==='bottom'))P.look=Math.max(0,P.look-1)||null;
     mover(S,a.id,z,{pos:a.pos,s:z==='field'?(a.s!=null?a.s:w.z==='field'||w.z==='stack'?w.s:by):by,fd:!!a.fd,tap:!!a.tap});
     if(z==='stack'&&S.cards[a.id]){if(a.x)c.x=num(a.x,0,99);if(Array.isArray(a.tg))c.tg=a.tg.slice(0,6).map(function(q){return txt(q,40)})}
     return '';
@@ -206,7 +217,7 @@ function act(S,by,a){
     if(!c.fd&&/Aura/.test(d.t)&&ob&&S.cards[ob]&&donde(S,ob)&&donde(S,ob).z==='field'){c.att=ob;
       if(d.n==='Control Magic'||d.n==='Abduction'){if(d.n==='Abduction')S.cards[ob].tap=false;if(donde(S,ob).s!==ctl){anota(S,null,S.seats[ctl].name+' toma el control de '+nom(S.cards[ob]));mover(S,ob,'field',{s:ctl})}}}
     return '';
-  case 'habilidad':var h=nid(S);S.cards[h]={id:h,n:txt(a.x,160)||'Habilidad',o:by,ctl:by,habil:1,src:c?a.id:null,tok:{n:txt(a.x,160),t:'Habilidad',m:0}};S.stack.push(h);anota(S,by,'activa'+(c?' '+nom(c):'')+': '+txt(a.x,160));return '';
+  case 'habilidad':var h=nid(S);S.cards[h]={tg:Array.isArray(a.tg)?a.tg.slice(0,6).map(function(q){return txt(q,40)}):undefined,id:h,n:txt(a.x,160)||'Habilidad',o:by,ctl:by,habil:1,src:c?a.id:null,tok:{n:txt(a.x,160),t:'Habilidad',m:0}};S.stack.push(h);anota(S,by,'activa'+(c?' '+nom(c):'')+': '+txt(a.x,160));return '';
   case 'girar':ids.forEach(function(x){var q=donde(S,x);if(!q||q.z!=='field')return;var k=S.cards[x];k.tap=a.v==null?!k.tap:!!a.v;
       if(k.tap&&k.n==='City of Brass')vida(S,q.s,-1,'City of Brass')});
     var g=ids.filter(function(x){return S.cards[x].tap}),e=ids.filter(function(x){return !S.cards[x].tap});
@@ -239,16 +250,31 @@ function act(S,by,a){
     anota(S,by,'crea '+n+' '+(txt(a.nombre,30)||'ficha')+' '+pt+(s2!==by?' para '+S.seats[s2].name:''));return '';
   case 'mana':P.pool=(P.pool||'')+txt(a.x,20).toUpperCase().replace(/[^WUBRGC]/g,'');P.pool=P.pool.slice(0,20);anota(S,by,'agrega maná: '+txt(a.x,20));return '';
   case 'pagar':var err=pago(S,by,ids,a.coste,a.x);if(err)return err;
-    ids.forEach(function(x){var k=S.cards[x];k.tap=true;if(k.n==='City of Brass')vida(S,by,-1,'City of Brass');if(k.n==='Gemstone Mine'){k.cnt=k.cnt||{};k.cnt.mining=(k.cnt.mining||1)-1;if(k.cnt.mining<=0){anota(S,by,'sacrifica Gemstone Mine');mover(S,x,'grave')}}});
-    P.pool='';if(ids.length)anota(S,by,'gira '+ids.map(function(x){return S.cards[x]?S.cards[x].n:''}).join(', '));return '';
+    var cal=calcula(S,by,ids,a.coste,a.x),nn=ids.map(function(x){return S.cards[x].n}),hab=P.pool;
+    P.pool=cal.sobra;if(ids.length)anota(S,by,'gira '+nn.join(', '));else if(hab)anota(S,by,'paga '+a.coste+' con su reserva');
+    cal.duele.forEach(function(x){vida(S,by,-1,S.cards[x].n)});ids.forEach(function(x){S.cards[x].tap=true;alGirar(S,by,x)});return '';
+  case 'girar_mana':if(w.z!=='field'||w.s!==by||c.tap||c.fd||!dat(c).mn)return 'Esa carta no puede dar maná ahora';if(criatura(c)&&c.sick&&!tiene(S,a.id,'haste'))return nom(c)+' acaba de entrar';
+    var dm=dat(c).mn,col=dm.map(function(q){return q.indexOf(a.k)>=0?a.k:q[0]}).join('');auras(S,a.id).forEach(function(q){if(S.cards[q].n==='Wild Growth')col+='G';if(S.cards[q].n==='Fertile Ground')col+=a.k||'G'});
+    c.tap=true;P.pool=(P.pool||'')+col;anota(S,by,'gira '+c.n+' por '+col);if(dolor(dat(c),col[0]))vida(S,by,-1,c.n);alGirar(S,by,a.id);return '';
+  case 'pool':var k0=txt(a.k,1);if('WUBRGC'.indexOf(k0)<0||!k0)return 'Color inválido';if(num(a.d,-1,1)>0)P.pool=((P.pool||'')+k0).slice(0,40);else P.pool=(P.pool||'').replace(k0,'');return '';
+  case 'de_arriba':n=Math.min(num(a.n||1,1,40),P.lib.length);if(!n)return 'No quedan cartas en el mazo';if(['hand','grave','exile','field','lib'].indexOf(a.a)<0)return 'Zona inválida';
+    var tp=P.lib.slice(0,n),nt=tp.map(function(x){return S.cards[x].n}).join(', '),pv=a.fd||a.a==='lib'||a.a==='hand';tp.forEach(function(x){mover(S,x,a.a,{s:by,pos:'bottom',fd:!!a.fd})});
+    anota(S,by,'mueve '+(pv?n+' carta(s)':nt)+' de arriba del mazo a '+(a.a==='lib'?'el fondo':NZ[a.a])+(a.fd?', boca abajo':''));return '';
+  case 'revelar':n=Math.min(num(a.n||1,1,60),P.lib.length);anota(S,by,'muestra de arriba de su mazo: '+P.lib.slice(0,n).map(function(x){return S.cards[x].n}).join(', '));return '';
+  case 'ordenar':P.hand.sort(function(p,q){var A=S.cards[p],B=S.cards[q],f=function(z){return (tierra(z)?-1:0)*100+dat(z).m};return f(A)-f(B)||(A.n<B.n?-1:1)});return '';
+  case 'flecha':if(!w||a.a==null)return 'Flecha inválida';var des=txt(a.a,40);if(des!=='s0'&&des!=='s1'&&!(S.cards[des]&&donde(S,des)&&!oculta(donde(S,des))))return 'Flecha inválida';if(des===a.id)return '';if(w.z==='hand'||w.z==='lib')return 'Apunta desde una carta en la mesa o en la pila';
+    S.fl=(S.fl||[]).filter(function(q){return !(q.de===a.id&&q.a===des)}).slice(-20);S.fl.push({de:a.id,a:des,s:by});if(w.z==='stack')c.tg=(c.tg||[]).filter(function(q){return q!==des}).concat(des).slice(-6);
+    anota(S,by,'apunta con '+nom(c)+' a '+(/^s[01]$/.test(des)?S.seats[+des[1]].name:nom(S.cards[des])));return '';
+  case 'sin_flecha':S.fl=(S.fl||[]).filter(function(q){return a.id!=null&&!(q.de===a.id&&(a.a==null||q.a===a.a))});if(c&&c.tg&&w.z==='stack')c.tg=c.tg.filter(function(q){return a.a!=null&&q!==a.a});return '';
   case 'atacar':var no=[];if(S.turn!==by)return 'No es tu turno';
     ids.forEach(function(x){var k=S.cards[x],q=donde(S,x);if(q.z!=='field'||q.s!==by||!criatura(k)||k.tap||k.sick&&!tiene(S,x,'haste')){no.push(nom(k));return}k.atk=true;if(!tiene(S,x,'vigilance'))k.tap=true});
-    S.fase='combat';S.atq=true;S.blqOk=false;var at=P.field.filter(function(x){return S.cards[x].atk});anota(S,by,at.length?'ataca con '+at.map(function(x){return nom(S.cards[x])}).join(', '):'no ataca');
+    S.fase='combat';S.atq=true;P.pool='';S.blqOk=false;var at=P.field.filter(function(x){return S.cards[x].atk});anota(S,by,at.length?'ataca con '+at.map(function(x){return nom(S.cards[x])}).join(', '):'no ataca');
     if(!at.length)finCombate(S);return no.length?'No pueden atacar: '+no.join(', '):'';
   case 'bloquear':if(a.a==null){delete c.blk;return ''}if(!S.cards[a.a]||!S.cards[a.a].atk||w.z!=='field'||w.s===S.turn||c.tap||!criatura(c))return 'Bloqueo inválido';c.blk=a.a;S.cards[a.a].bloqueada=true;anota(S,by,'bloquea a '+nom(S.cards[a.a])+' con '+nom(c));return '';
   case 'desbloquear':if(c.blk&&S.cards[c.blk]){var ex=c.blk;delete c.blk;if(!campo(S).some(function(x){return S.cards[x].blk===ex}))delete S.cards[ex].bloqueada}return '';
   case 'bloqueos_listos':S.blqOk=true;anota(S,by,'termina de bloquear');return '';
   case 'combate':return combate(S);
+  case 'fase':if(S.turn!==by)return 'No es tu turno';if(FASES.indexOf(a.f)<0)return 'Etapa inválida';if(S.atq&&a.f!=='combat')finCombate(S);if(a.f!==S.fase)P.pool='';if(S.porRobar&&FASES.indexOf(a.f)>=2)robaTurno(S,by);S.fase=a.f;return '';
   case 'fin_combate':finCombate(S);return '';
   case 'pasar':if(S.turn!==by)return 'No es tu turno';finTurno(S);anota(S,by,'termina su turno');inicioTurno(S,S.modo==='solo'?by:1-by);return '';
   case 'turno_extra':finTurno(S);anota(S,null,S.seats[s2].name+' juega un turno extra');inicioTurno(S,s2);return '';

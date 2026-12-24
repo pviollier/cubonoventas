@@ -40,6 +40,7 @@ function estado(S){
   o.push('RIVAL ('+R.name+'): '+R.life+' de vida, '+R.handN+' cartas en mano, biblioteca '+R.libN+', maná sin girar '+M.manaLibre(V,EL)+'.');
   if(R.rev)z('Mano del rival (te la está mostrando)',R.hand);z('Mesa del rival',R.field);z('Cementerio del rival',R.grave);if(R.exile.length)z('Exilio del rival',R.exile);
   z('Pila (la última es la de arriba)',V.stack);
+  if((V.fl||[]).length)o.push('Flechas en la mesa (objetivos señalados): '+V.fl.map(function(f){function q(x){return x==='s1'?'tú':x==='s0'?'el rival':V.cards[x]?'['+x+'] '+V.cards[x].n:x}return (f.s===YO?'tú':'el rival')+' apunta con '+q(f.de)+' a '+q(f.a)}).join('; '));
   o.push('','CARTAS A LA VISTA (nombre | coste | tipo | F/R | habilidades | resumen; el resumen es corto: si recuerdas el texto exacto de la carta, manda ese, salvo las reglas de la casa):');
   Object.keys(g).sort().forEach(function(n){var d=M.POR[n];if(!d||d.bas)return;o.push('- '+[n,d.c||'-',d.t,d.pt||'',(d.kw||[]).map(function(k){return /^pro/.test(k)?'protección de '+{W:'blanco',U:'azul',B:'negro',R:'rojo',G:'verde',C:'criaturas'}[k[3]]:k}).join(', '),d.x||(d.mn?'da maná '+d.mn.join(' + '):'')].join(' | ')+(d.et?' Entra girada.':''))});
   o.push('','ÚLTIMOS HECHOS:');V.log.slice(-28).forEach(function(l){o.push((l.s==null?'':(l.s===YO?'Tú: ':'Rival: '))+(l.d?'"'+l.x+'"':l.x))});
@@ -53,20 +54,20 @@ var REGLAS=[
 'ACCIONES (usa los ids entre corchetes, sin corchetes):',
 '{"t":"tierra","id"} juega una tierra de tu mano (una por turno).',
 '{"t":"lanzar","id","paga":[ids que giras por maná],"coste":"{1}{R}","x":3,"objetivos":[ids, o "rival", o "yo"],"extra":[efectos de coste adicional: sacrificar, descartar, perder vida],"efecto":[efectos al resolverse],"boca_abajo":true si es con morph por {3},"alterno":"explica si usas flashback, madness, kicker, buyback o coste alternativo","vuelve":true si vuelve a la mano por buyback}. Sirve desde la mano, y desde el cementerio con flashback o madness. "coste" es lo que pagas de verdad. En una criatura o permanente, "efecto" es lo que pasa al entrar. Un Aura lleva en "objetivos" la carta donde va, y queda puesta sola.',
-'{"t":"activar","id","texto":"qué hace, con su objetivo","paga":[ids],"coste":"{2}","girar":true si gira la carta,"extra":[efectos de coste],"efecto":[efectos al resolverse]}. Para habilidades. Las de maná no se activan aparte: pon esos ids en "paga".',
+'{"t":"activar","id","texto":"qué hace, con su objetivo","objetivos":[ids],"paga":[ids],"coste":"{2}","girar":true si gira la carta,"extra":[efectos de coste],"efecto":[efectos al resolverse]}. Para habilidades. Las de maná no se activan aparte: pon esos ids en "paga".',
 '{"t":"atacar","ids":[atacantes],"efecto":[efectos por atacar]}. Una vez por turno. El rival bloquea y la mesa calcula el daño de combate, con first strike, trample y protección.',
 '{"t":"bloquear","pares":[[bloqueador, atacante]]}. Solo cuando el rival ataca.',
 '{"t":"pregunta","texto":"..."} pide al rival algo que solo él decide (qué descarta, qué sacrifica, si paga {1}). Espera su respuesta.',
 '{"t":"ver_mano"} pide ver la mano del rival si una carta tuya lo permite; después te toca elegir.',
 '{"t":"fin_turno"} termina tu turno. {"t":"paso"} no haces nada más por ahora.',
 'EFECTOS (dentro de "efecto" o "extra", y también como acción suelta para disparos de mantención o correcciones):',
-'{"t":"robar","n":1} · {"t":"mover","id","a":"mesa|mano|cementerio|exilio|biblioteca","pos":"arriba|fondo","girada":false} · {"t":"destruir","id"} (respeta regeneración; si no se puede regenerar usa mover al cementerio) · {"t":"dano","id","n":2} daño a una criatura (si es letal, muere sola) · {"t":"vida","quien":"yo|rival","d":-3} daño a un jugador o vida ganada · {"t":"girar","ids"} · {"t":"enderezar","ids"} · {"t":"contador","id","k":"+1/+1","d":1} · {"t":"mod","id","f":2,"r":2} hasta fin de turno · {"t":"habilidad_turno","id","k":"flying"} · {"t":"fr","id","f":2,"r":2} fija F/R este turno (tierras que se animan) · {"t":"ficha","nombre":"Goblin","pt":"1/1","color":"R","n":2,"kw":["flying"],"quien":"yo"} · {"t":"descartar","ids"} tus cartas · {"t":"descartar_azar","quien":"rival","n":1} · {"t":"mill","quien":"yo","n":3} · {"t":"control","id","quien":"yo"} · {"t":"regenerar","id"} · {"t":"adjuntar","id","a"} · {"t":"copiar","id","de"} · {"t":"voltear","id"} (morph) · {"t":"mana","x":"BBB"} maná de rituales a tu reserva, úsalo enseguida · {"t":"buscar"} mirar toda tu biblioteca · {"t":"mirar","n":4} mirar las de arriba · {"t":"barajar"} · {"t":"turno_extra"} · {"t":"decir","texto"} comentario corto.',
+'{"t":"robar","n":1} · {"t":"mover","id","a":"mesa|mano|cementerio|exilio|biblioteca","pos":"arriba|fondo","girada":false} · {"t":"destruir","id"} (respeta regeneración; si no se puede regenerar usa mover al cementerio) · {"t":"dano","id","n":2} daño a una criatura (si es letal, muere sola) · {"t":"vida","quien":"yo|rival","d":-3} daño a un jugador o vida ganada · {"t":"girar","ids"} · {"t":"enderezar","ids"} · {"t":"contador","id","k":"+1/+1","d":1} · {"t":"mod","id","f":2,"r":2} hasta fin de turno · {"t":"habilidad_turno","id","k":"flying"} · {"t":"fr","id","f":2,"r":2} fija F/R este turno (tierras que se animan) · {"t":"ficha","nombre":"Goblin","pt":"1/1","color":"R","n":2,"kw":["flying"],"quien":"yo"} · {"t":"descartar","ids"} tus cartas · {"t":"descartar_azar","quien":"rival","n":1} · {"t":"mill","quien":"yo","n":3} · {"t":"control","id","quien":"yo"} · {"t":"regenerar","id"} · {"t":"adjuntar","id","a"} · {"t":"copiar","id","de"} · {"t":"voltear","id"} (morph) · {"t":"mana","x":"BBB"} maná de rituales a tu reserva, úsalo enseguida · {"t":"buscar"} mirar toda tu biblioteca · {"t":"mirar","n":4} mirar las de arriba · {"t":"barajar"} · {"t":"flecha","de","a"} muestra a qué apunta una carta tuya (id, "rival" o "yo") · {"t":"turno_extra"} · {"t":"decir","texto"} comentario corto.',
 '',
 'CÓMO JUGAR EN ESTA MESA:',
-'- Tu turno empieza con tus cartas ya enderezadas y la carta ya robada. Primero resuelve la mantención (echo, fading, contadores, pagos): si no pagas un echo, mueve la carta al cementerio.',
+'- Tus cartas se enderezan solas. Si tienes algo en la mantención (echo, fading, contadores, pagos), se te pregunta antes de robar; si no pagas un echo, mueve la carta al cementerio. Cuando se te diga que es tu turno, la carta ya está robada.',
 '- Manda de una vez toda la secuencia que tengas decidida, en orden, y termina con fin_turno. Si algo depende de lo que robes, busques o te contesten, corta ahí: te volveré a preguntar con la mesa al día.',
 '- Después de robar, buscar, mirar o ver_mano no pongas más acciones en la misma lista.',
-'- No escribas un efecto dos veces: el daño de combate, el Aura que queda puesta, la carta que va al cementerio y la muerte por daño los hace la mesa.',
+'- No escribas un efecto dos veces: la vida que cobran las painlands, City of Brass, Phyrexian Lens y similares al dar maná, el daño de combate, el Aura que queda puesta, la carta que va al cementerio y la muerte por daño los hace la mesa.',
 '- Recién llegadas no atacan ni usan habilidades con girar, salvo haste. Criaturas y sorceries, solo en tu turno.',
 '- Contrarrestar: lanza tu hechizo con efecto {"t":"mover","id":<el de la pila>,"a":"cementerio"}. Si el rival puede pagar, usa primero pregunta.',
 '- Si terminas con más de 7 cartas, descarta antes de fin_turno. Al final de tu turno resuelve los "al final del turno" (Thran Quarry, Ball Lightning).',
@@ -74,6 +75,7 @@ var REGLAS=[
 ].join('\n');
 var MOTIVO={
  turno:'Es tu turno. Juégalo.',
+ mantencion:'Es tu mantención y todavía no robas la carta del turno. Resuelve lo que dice "Mantención" en los últimos hechos (tuyo, del rival si te afecta, o en tu cementerio) y termina con paso. No juegues tierras ni hechizos que no sean instantáneos.',
  sigue:'Sigue tu turno, con la mesa al día. Si ya no harás nada más, contesta fin_turno.',
  responder:'El rival acaba de poner algo en la pila. ¿Respondes a eso? Si no te conviene, contesta solo paso.',
  bloqueos:'El rival ataca. Declara tus bloqueos con bloquear (y, si te conviene, instantáneos o habilidades antes o después). Si no bloqueas, contesta paso.',
@@ -110,6 +112,7 @@ function efecto(S,a){ // devuelve {e:error} o {corta:true}
   case 'buscar':hacer(S,{t:'mirar',n:'todo'});return {corta:true};
   case 'mirar':hacer(S,{t:'mirar',n:a.n});return {corta:true};
   case 'barajar':e=hacer(S,S.seats[YO].look?{t:'fin_mirar',barajar:true}:{t:'barajar'});break;
+  case 'flecha':e=hacer(S,{t:'flecha',id:a.de,a:a.a==='rival'?'s0':a.a==='yo'?'s1':a.a});break;
   case 'turno_extra':ia(S).extra=true;break;
   case 'decir':e=hacer(S,{t:'decir',x:a.texto||a.x});break;
   case 'pregunta':hacer(S,{t:'decir',x:a.texto||a.x});ia(S).wait={t:'pregunta',x:String(a.texto||a.x||'')};return {pausa:true};
@@ -127,13 +130,13 @@ function accion(S,a){
   if(!a||typeof a!=='object')return {e:'acción sin formato'};
   if(a.id!=null&&!w&&['tierra','lanzar','activar'].indexOf(a.t)>=0)return {e:'no existe la carta '+a.id};
   switch(a.t){
-  case 'tierra':if(w.z!=='hand'||w.s!==YO)return {e:'esa tierra no está en tu mano'};if(!M.tierra(c))return {e:c.n+' no es tierra'};if(S.turn!==YO||S.stack.length)return {e:'no es momento de jugar tierra'};if(P.tierras>0)return {e:'ya jugaste tierra este turno'};
+  case 'tierra':if(w.z!=='hand'||w.s!==YO)return {e:'esa tierra no está en tu mano'};if(!M.tierra(c))return {e:c.n+' no es tierra'};if(S.turn!==YO||S.stack.length||S.porRobar)return {e:'no es momento de jugar tierra'};if(P.tierras>0)return {e:'ya jugaste tierra este turno'};
     return {e:hacer(S,{t:'mover',id:a.id,a:'field'})};
   case 'lanzar':
     if(w.s!==YO||w.z!=='hand'&&w.z!=='grave')return {e:c.n+' no está en tu mano ni en tu cementerio'};
     if(M.tierra(c))return {e:'las tierras se juegan con tierra'};
     if(w.z==='grave'&&!d.fb&&!d.ma)return {e:c.n+' no se puede lanzar desde el cementerio'};
-    if((S.turn!==YO||S.atq&&S.fase==='combat')&&!/Instant/.test(d.t)&&(d.kw||[]).indexOf('flash')<0&&!d.ma)return {e:c.n+' no se puede lanzar a esta velocidad'};
+    if((S.turn!==YO||S.porRobar||S.atq&&S.fase==='combat')&&!/Instant/.test(d.t)&&(d.kw||[]).indexOf('flash')<0&&!d.ma)return {e:c.n+' no se puede lanzar a esta velocidad'};
     if(a.boca_abajo&&!d.mo)return {e:c.n+' no tiene morph'};
     if(a.coste==null)a.coste=a.boca_abajo?'{3}':d.c;
     var igual=String(d.c||'').split(' // ').indexOf(a.coste)>=0||a.boca_abajo&&a.coste==='{3}'||w.z==='grave'&&(a.coste===d.fb||a.coste===d.ma);
@@ -148,15 +151,16 @@ function accion(S,a){
     if(w.z==='field'&&w.s!==YO)return {e:'no controlas '+c.n};
     var nm=c.n;r=paga(S,a);if(r)return {e:nm+': '+r};if(a.girar)hacer(S,{t:'girar',ids:[a.id],v:true});
     r=lista(S,a.extra);if(r.e)return {e:'coste de '+nm+': '+r.e};
-    hacer(S,{t:'habilidad',id:S.cards[a.id]?a.id:null,x:nm+': '+(a.texto||'habilidad')});
+    hacer(S,{t:'habilidad',id:S.cards[a.id]?a.id:null,x:nm+': '+(a.texto||'habilidad'),tg:objs(S,a)});
     var h=S.stack[S.stack.length-1];A.ef[h]=a.efecto||[];A.wait={t:'pila',id:h};A.actuo=true;return {pausa:true};
-  case 'atacar':if(S.turn!==YO)return {e:'no es tu turno'};if(A.ataco)return {e:'ya atacaste este turno'};
+  case 'atacar':if(S.turn!==YO||S.porRobar)return {e:'no es tu turno'};if(A.ataco)return {e:'ya atacaste este turno'};
     r=hacer(S,{t:'atacar',ids:a.ids||[]});if(!S.atq)return r?{e:r}:{};A.ataco=true;var l=lista(S,a.efecto);if(r)M.anota(S,null,r);A.wait={t:'bloqueos'};if(l.e)M.anota(S,null,'Claude: '+l.e);return {pausa:true};
   case 'bloquear':var mal='';(a.pares||[]).forEach(function(p){if(!Array.isArray(p))return;var e=hacer(S,{t:'bloquear',id:p[0],a:p[1]});if(e)mal=e});A.actuo=true;return mal?{e:mal}:{};
   case 'paso':A.q=[];A.paso=true;return {};
-  case 'fin_turno':if(S.turn!==YO)return {};if(P.hand.length>7)return {e:'tienes '+P.hand.length+' cartas en la mano: descarta hasta 7'};
+  case 'fin_turno':if(S.turn!==YO)return {};if(S.porRobar){A.q=[];A.paso=true;return {}}
+    var en=M.avisos(S,YO,'en');if(en.length&&!A.finAv){A.finAv=true;hacer(S,{t:'fase',f:'end'});return {e:'antes de terminar resuelve el final del turno: '+en.join(', ')+'. Si ya está o no corresponde, repite fin_turno'}}if(P.hand.length>7)return {e:'tienes '+P.hand.length+' cartas en la mano: descarta hasta 7'};
     if(S.stack.length)return {e:'queda algo en la pila'};
-    var ex=A.extra;A.extra=false;A.q=[];A.modo=null;A.ataco=false;A.n=0;A.stale=false;A.marcos=[];if(P.look)hacer(S,{t:'fin_mirar'});if(S.seats[EL].rev)hacer(S,{t:'ver_mano',v:false});
+    var ex=A.extra;A.extra=false;A.finAv=false;A.q=[];A.modo=null;A.ataco=false;A.n=0;A.stale=false;A.marcos=[];if(P.look)hacer(S,{t:'fin_mirar'});if(S.seats[EL].rev)hacer(S,{t:'ver_mano',v:false});
     if(ex){hacer(S,{t:'turno_extra',s:YO});A.modo='turno';return {}}hacer(S,{t:'pasar'});return {fin:true};
   }
   return efecto(S,a)}
@@ -168,7 +172,7 @@ function Rival(h){
   function S(){return h.S()}
   function frena(t,x){var A=ia(S());A.wait={t:t,x:x};h.cambio()}
   function pide(mot,errs){
-    var s=S(),A=ia(s);if(s.fin)return;
+    var s=S(),A=ia(s);if(s.fin)return;if(s.porRobar&&(mot==='sigue'||mot==='turno'))mot='mantencion';
     if(A.n>=TOPE){A.n=0;if(s.turn===YO){M.anota(s,null,'Claude llegó al tope de consultas de este turno y lo termina.');cierra()}else suelta();return}
     A.n++;A.llamadas++;ocupado=true;A.paso=false;var v=++vez;h.cambio();
     h.pregunta(prompt(s,mot,errs)).then(function(r){
@@ -177,7 +181,7 @@ function Rival(h){
       if(!Array.isArray(l)){frena('error','La respuesta de Claude no se entendió.');return}
       A.q=l.slice(0,30);corre()
     },function(e){if(v!==vez)return;ocupado=false;frena('error',h.motivo?h.motivo(e):'Claude no pudo contestar.')})}
-  function cierra(){var s=S(),A=ia(s),P=s.seats[YO];A.q=[];A.wait=null;while(s.stack.length)hacer(s,{t:'resolver',id:s.stack[s.stack.length-1]});while(P.hand.length>7)hacer(s,{t:'azar',s:YO,n:1});if(s.atq)hacer(s,{t:'fin_combate'});accion(s,{t:'fin_turno'});h.cambio()}
+  function cierra(){var s=S(),A=ia(s),P=s.seats[YO];A.q=[];A.wait=null;A.finAv=true;if(s.porRobar)hacer(s,{t:'fase',f:'main1'});while(s.stack.length)hacer(s,{t:'resolver',id:s.stack[s.stack.length-1]});while(P.hand.length>7)hacer(s,{t:'azar',s:YO,n:1});if(s.atq)hacer(s,{t:'fin_combate'});accion(s,{t:'fin_turno'});h.cambio()}
   function suelta(){ // termina una respuesta y vuelve a lo que estaba pendiente
     var A=ia(S()),m=A.marcos.pop();A.modo=m?m.modo:null;A.q=m?m.q:[];A.wait=m?m.wait:null;A.actuo=false;
     if(A.wait&&A.wait.t==='pila'&&S().stack.indexOf(A.wait.id)<0)A.wait={t:'seguir'};
@@ -191,7 +195,7 @@ function Rival(h){
         return pide(A.modo==='turno'?'sigue':A.mot||'pedido',[String(a&&a.t)+': '+r.e])}
       A.err=0;if(r.fin)return h.cambio();if(r.corta){if(A.modo!=='turno'){if(A.q.length)continue;A.err=0;return pide(A.mot||'pedido')}A.q=[];break}if(r.pausa)return h.cambio()}
     A.stale=false;if(s.seats[YO].look&&A.miro){hacer(s,{t:'fin_mirar'});A.miro=false}else if(s.seats[YO].look){A.miro=true;return pide(A.modo==='turno'?'sigue':A.mot||'pedido')}
-    if(A.modo==='turno')return pide('sigue');
+    if(A.modo==='turno'){if(s.porRobar&&A.paso){hacer(s,{t:'fase',f:'main1'});return pide('turno')}return pide('sigue')}
     if(A.modo==='combate'){if(A.actuo){A.wait={t:'combate'};return h.cambio()}return golpe()}
     if(A.modo==='resp')return suelta();
     h.cambio()}

@@ -6,4 +6,4 @@ La mesa con amigos usa PeerJS (conexión directa entre navegadores): el navegado
 
 ## Mesa para jugar
 
-En `mesa/` hay una mesa manual para jugar los mazos uno contra uno, sin cuentas: uno crea la mesa y manda el enlace. No tiene motor de reglas; cada jugador mueve sus cartas. Quien crea la mesa debe dejar su pestaña abierta.
+En `mesa/` hay una mesa manual para jugar los mazos uno contra uno, sin cuentas: uno crea la mesa y manda el enlace. No tiene motor de reglas; cada jugador mueve sus cartas. Cada persona puede cargar imágenes de cartas que ya tenga en su computador; quedan solo en su navegador. Quien crea la mesa debe dejar su pestaña abierta.

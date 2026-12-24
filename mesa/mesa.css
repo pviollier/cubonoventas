@@ -28,18 +28,20 @@ a{color:inherit}
 .fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.fila.fin{margin-top:18px}
 .nota{font-size:15px;color:#5b5341}.prep>.nota{color:var(--mut)}
 .opc{display:flex!important;gap:8px;align-items:center;font-weight:500!important}.opc input{width:20px;height:20px}
+.propias{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}.propias input{position:absolute;opacity:0;width:1px;height:1px}.propias p{margin:0}
+@media(max-width:820px){.propias{grid-template-columns:minmax(0,1fr)}}
 /* mesa */
-.mesa{display:grid;grid-template-columns:minmax(0,1fr) 290px;height:100dvh}
+.mesa{display:grid;grid-template-columns:118px minmax(0,1fr) 290px;height:100dvh}
 .pano{display:flex;flex-direction:column;overflow:hidden}
 .barra{display:flex;gap:10px;align-items:center;padding:5px 12px;background:rgba(0,0,0,.22);flex-wrap:nowrap;min-height:50px}
 .barra .nom{font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vida{display:flex;align-items:center;gap:4px}.vida b{font:700 32px/1 Alegreya,serif;min-width:44px;text-align:center}.vida button{min-height:32px;width:32px;padding:0}
 .zonas{display:flex;gap:6px;margin-left:auto}.zonas button{white-space:nowrap;padding:4px 10px}
 .zonas button b{font-weight:800}
-.obj .nom,.obj .vida b{outline:3px dashed var(--sol);outline-offset:3px;border-radius:6px;cursor:crosshair}
+.obj .quien{outline:3px dashed var(--sol);outline-offset:3px;border-radius:6px;cursor:crosshair}
 .campo{flex:1 1 0;display:flex;flex-direction:column;justify-content:space-around;padding:4px 10px;overflow:auto;gap:4px}
 .campo.yo{background:var(--tela2)}
-.filas{display:flex;gap:7px;min-height:calc(var(--ch)*.55);align-items:center;flex-wrap:wrap;justify-content:center}
+.filas{display:flex;flex:none;gap:7px;min-height:calc(var(--ch)*.55);align-items:center;flex-wrap:wrap;justify-content:center}
 .medio{display:flex;gap:10px;align-items:center;padding:7px 12px;background:var(--arena);color:var(--tinta);min-height:56px;flex-wrap:wrap}
 .medio .est{font-weight:700;flex:1 1 180px}
 .medio .est small{display:block;font-weight:400;font-size:15px}
@@ -52,6 +54,23 @@ a{color:inherit}
 .reg div{padding:2px 0}.reg .tt{font-weight:800;padding-top:8px}.reg .di{background:#fffaf0;border-radius:8px;padding:5px 8px;margin:3px 0}.reg .pr{color:#7a4a1f}
 .hablar{display:flex;gap:6px}.hablar input{flex:1;background:#fffaf0;color:var(--tinta);border:1px solid #b9ab8b;border-radius:8px;padding:6px 9px;font-size:16px}
 .lado button{background:#e3d4b4;color:var(--tinta);border-color:#b9ab8b}
+.etapas{background:#0a2a2f;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:8px}
+.etapas b{font-size:17px;text-align:center}.etapas .de{text-align:center;color:var(--sol);font-weight:700;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis}
+.etapas button{border-color:transparent;background:none;color:var(--mut);text-align:left;padding:4px 10px;min-height:40px;font-size:16px}
+.etapas button:disabled{opacity:1}.etapas button:not(:disabled):hover{border-color:var(--borde);color:var(--ink)}.etapas button.on{background:var(--sol);color:var(--tinta);font-weight:800}
+.suelta{border:2px dashed #b9ab8b;border-radius:10px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:15px}.suelta span{flex:1 1 180px}
+.caja .boton{margin:0;background:var(--coral);color:#2b0f06;border-radius:8px;padding:9px 16px;cursor:pointer}.suelta input{position:absolute;opacity:0;width:1px;height:1px}.suelta:focus-within .boton{outline:3px solid #1d2b2d;outline-offset:2px}
+.foto{background-size:100% 100%}.foto .no,.foto .co,.foto .ti,.foto .no2{visibility:hidden}
+/* jugador: vida, pilas y reserva */
+.mitad{flex:1 1 0;display:grid;grid-template-columns:172px minmax(0,1fr);min-height:0}
+.colu{background:rgba(0,0,0,.24);padding:7px 9px;display:flex;flex-direction:column;gap:6px;overflow:auto;justify-content:space-between}
+.quien .nom{display:block;font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.quien .vida{justify-content:space-between}
+.mones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex:1 1 auto}
+.mon{min-height:52px;padding:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;overflow:hidden}.mon b{font-size:23px;font-weight:800}.mon span{font-size:13.5px}.mon small{font-size:11px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mut)}
+.m-lib{background:var(--coral);color:#2b0f06;border-color:var(--coral)}.m-hand{background:var(--arena);color:var(--tinta)}.m-exile{border-style:dashed}
+.reserva{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}.reserva button{min-height:26px;padding:0;border-radius:6px;color:#1c1c1c;font-weight:800;font-size:15px;opacity:.5;border:0}.reserva .pB{color:#fff}.reserva .pC{background:#d5d0c4}.reserva .hay{opacity:1;outline:2px solid var(--sol)}
+.hab{align-self:center;background:var(--tinta);color:var(--arena);border-radius:6px;padding:4px 8px;font-size:14px}
+#flechas{position:fixed;inset:0;width:100%;height:100%;z-index:45;pointer-events:none}#flechas path{fill:none;stroke-linecap:round}#flechas .linea{stroke-width:5}#flechas .ancha{stroke:rgba(0,0,0,.45);stroke-width:9}#flechas .x{pointer-events:auto;cursor:pointer}#flechas .x circle{fill:#0a2a2f;stroke:#fff;stroke-width:1.5}#flechas .x text{fill:#fff;font:700 16px system-ui;text-anchor:middle}#flechas .mia .linea{stroke:var(--sol)}#flechas .mia polygon{fill:var(--sol)}#flechas .suya .linea{stroke:#7fd1ff}#flechas .suya polygon{fill:#7fd1ff}
 /* cartas */
 .ca,.pz,.filas,.mano{--ch:calc(var(--cw)*1.4)}
 .caja,.medio,.lado,#dlg .hoja,#menu{color-scheme:light}
@@ -84,6 +103,6 @@ a{color:inherit}
 #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--sol);color:var(--tinta);font-weight:700;border-radius:10px;padding:10px 16px;z-index:80;max-width:min(560px,90vw)}
 .solo-chico{display:none}
 @media(max-width:820px){.dos{grid-template-columns:minmax(0,1fr)}.prep h1{font-size:34px}
- .mesa{grid-template-columns:minmax(0,1fr)}.lado{position:fixed;inset:12% 0 0 0;z-index:40;border-radius:16px 16px 0 0;display:none}.lado.ab{display:flex}.solo-chico{display:inline-block}
+ .mitad{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.colu{flex-direction:row;align-items:center;gap:5px;padding:3px 5px}.quien .nom{font-size:14px}.vida b{font-size:24px;min-width:28px}.mones{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.mon{min-height:44px}.mon span{font-size:10.5px}.mon b{font-size:17px}.mon small{display:none}.reserva{grid-template-columns:repeat(3,22px);flex:none}.reserva button{min-height:21px;font-size:13px}.mesa{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.etapas{flex-direction:row;justify-content:flex-start;align-items:center;overflow-x:auto;padding:3px 6px}.etapas>*{flex:none}.etapas .de{margin:0 4px 0 0}.etapas button{padding:2px 8px;min-height:36px;font-size:14px}.lado{position:fixed;inset:12% 0 0 0;z-index:40;border-radius:16px 16px 0 0;display:none}.lado.ab{display:flex}.solo-chico{display:inline-block}
  .mano{justify-content:flex-start;--cw:84px}.barra{gap:6px;padding:4px 6px;flex-wrap:wrap}.zonas button{padding:3px 7px;font-size:14px}.zoom{min-height:0}.zoom .ca{--cw:150px}}
 @media(prefers-reduced-motion:no-preference){.pz .ca{transition:transform .15s}}
