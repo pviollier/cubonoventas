@@ -8,7 +8,9 @@
      entra, muere, cem (de la mesa al cementerio), deja, hmuere (muere la criatura encantada), voltea, ciclo
      aMuere (muere cualquier criatura), aCem (algo va de la mesa al cementerio), aCemG (lo mismo, mirando desde el cementerio), sac (alguien sacrifica)
      mant    mantención: de = 'yo' (la de quien controla), 'el' (la del rival) o 'todos';   mantG   en tu mantención, desde el cementerio
+     aun     la condición si se revisa de nuevo al resolver ("…, si no controlas…, …")
      fin     paso final: de = 'yo' o 'todos'
+     estado  se dispara apenas se cumple su condición ("cuando no controles…")
      ataca, bloqueos, danoJ (hace daño a un jugador), danoC (a una criatura), lanza (su controlador lanza un hechizo)
      act     habilidades activadas      da      habilidades que un Aura le da a la criatura */
 (function(root){
@@ -103,7 +105,7 @@ var R={
 'Mobilization':{act:[{x:'Crear un Soldier 1/1',c:'{2}{W}',f:ficha(1,'Soldier','1/1','W')}]},
 'Sacred Mesa':{mant:{f:function(k){var i=k.uno(k.yo,'Sacred Mesa: sacrifica un Pegasus, o se sacrifica la Mesa',k.campo(y(mia,cr,es('Pegasus'))),{min:0,nada:'Sacrificar Sacred Mesa'});k.sacrifica(i||k.id)}},act:[{x:'Crear un Pegasus 1/1 volador',c:'{1}{W}',f:ficha(1,'Pegasus','1/1','W',['flying'])}]},
 'Field of Souls':{aCem:{si:function(k){return k.d.cr&&!k.d.tok&&k.d.o===k.yo},f:ficha(1,'Spirit','1/1','W',['flying'])}},
-'Parallax Wave':{act:[{x:'Quitar un contador: exilia una criatura',quita:'fade',tg:CR,f:function(k){var w=C(k.S,k.id),i=k.tg[0],t=C(k.S,i).tok;k.exilia(i);if(!t&&w&&k.enMesa(k.id))(w.exs=w.exs||[]).push(i)}}],
+'Parallax Wave':{act:[{x:'Quitar un contador: exilia una criatura',quita:'fade',tg:CR,f:function(k){var w=C(k.S,k.id),i=k.tg[0],t=C(k.S,i).tok;k.exilia(i,1);if(!t&&w&&k.enMesa(k.id))(w.exs=w.exs||[]).push(i)}}],
   deja:{f:function(k){(k.d.exs||[]).forEach(function(i){if(C(k.S,i)&&M.donde(k.S,i).z==='exile')k.pon(i,C(k.S,i).o)})}}},
 
 /* ---------- azul ---------- */
@@ -116,7 +118,7 @@ var R={
 'Barrin, Master Wizard':{act:[{x:'Sacrificar un permanente: devuelve una criatura a la mano',c:'{2}',tg:CR,pago:function(k){k.sacrifica(k.uno(k.yo,'Coste: sacrifica un permanente',k.campo(mia)))},f:rebota}]},
 'Horseshoe Crab':{act:[{x:'Enderezar',c:'{U}',f:function(k){k.endereza(k.id)}}]},
 "Man-o'-War":{entra:{tg:CR,f:rebota}},
-'Ophidian':{bloqueos:{si:function(k){return !C(k.S,k.id).bloqueada},f:function(k){if(k.sino(k.yo,'Ophidian no fue bloqueado: ¿robas una carta en vez de hacer daño?','Robar una carta','Hacer el daño')){k.robar(k.yo,1);C(k.S,k.id).nodano=1}}}},
+'Ophidian':{bloqueos:{si:function(k){var c=C(k.S,k.id);return c.atk&&!c.bloqueada},f:function(k){if(k.sino(k.yo,'Ophidian no fue bloqueado: ¿robas una carta en vez de hacer daño?','Robar una carta','Hacer el daño')){k.robar(k.yo,1);if(k.enMesa(k.id))C(k.S,k.id).nodano=1}}}},
 'Prodigal Sorcerer':{act:[ping(1)]},
 'Serendib Efreet':{mant:{f:function(k){k.dano(P[k.yo],1)}}},
 'Rootwater Thief':{act:[gana('{U}','flying','Vuela este turno')],danoJ:{si:function(k){return k.d.comb},f:function(k){if(!k.paga(k.yo,'{2}','para buscar una carta en la biblioteca de '+k.S.seats[k.d.s].name+' y exiliarla'))return;var i=k.uno(k.yo,'Elige la carta que exilias',M.orden(k.S,k.S.seats[k.d.s].lib),{min:0});if(i)k.exilia(i);k.baraja(k.d.s)}}},
@@ -157,7 +159,7 @@ var R={
 'Bone Shredder':{entra:{tg:NAB,f:mata()}},
 'Abyssal Gatekeeper':{muere:{f:function(k){k.cada(function(s){k.sacN(s,cr,1,'una criatura')})}}},
 'Brood of Cockroaches':{cem:{f:function(k){k.despues('Brood of Cockroaches','luego',{})}},luego:{f:function(k){k.vida(k.yo,-1);vuelve(k)}}},
-'Mesmeric Fiend':{entra:{f:function(k){if(!k.S.seats[1])return;var i=mirarMano(k,k.el,no(ti),'Mesmeric Fiend: elige la carta que exilias');if(!i)return;k.exilia(i);var c=C(k.S,k.id);if(c&&k.enMesa(k.id))(c.exs=c.exs||[]).push(i);else k.aMano(i)}},deja:{f:function(k){(k.d.exs||[]).forEach(function(i){if(C(k.S,i)&&M.donde(k.S,i).z==='exile')k.aMano(i)})}}},
+'Mesmeric Fiend':{entra:{f:function(k){if(!k.S.seats[1])return;var i=mirarMano(k,k.el,no(ti),'Mesmeric Fiend: elige la carta que exilias');if(!i)return;k.exilia(i,1);var c=C(k.S,k.id);if(c&&k.enMesa(k.id))(c.exs=c.exs||[]).push(i)}},deja:{f:function(k){(k.d.exs||[]).forEach(function(i){if(C(k.S,i)&&M.donde(k.S,i).z==='exile')k.aMano(i)})}}},
 'Ravenous Rats':{entra:{f:function(k){k.descarta(k.el,1)}}},
 'Reassembling Skeleton':{act:[{x:'Vuelve del cementerio a la mesa, girado',c:'{1}{B}',zona:'grave',f:function(k){if(k.enGrave(k.id))k.pon(k.id,k.yo,{tap:1})}}]},
 'Thrull Surgeon':{act:[{x:'Sacrificar: miras una mano y descarta la carta que elijas',c:'{1}{B}',sac:1,vel:'conjuro',f:function(k){if(!k.S.seats[1])return;var i=mirarMano(k,k.el,null,'Thrull Surgeon: elige la carta que descarta');if(i)k.tira(k.el,i)}}]},
@@ -165,7 +167,7 @@ var R={
 'Crypt Rats':{act:[{x:'X de daño a cada criatura y jugador (X solo con maná negro)',c:'{X}',xk:'B',f:function(k){k.danoTodos(cr,k.x,1)}}]},
 'Hypnotic Specter':{danoJ:{si:function(k){return k.d.s!==k.yo},f:function(k){k.alAzar(k.d.s,1)}}},
 'Abyssal Specter':{danoJ:{f:function(k){k.descarta(k.d.s,1)}}},
-'Ophiomancer':{mant:{de:'todos',si:function(k){return !k.campo(y(mia,cr,es('Snake'))).length},f:ficha(1,'Snake','1/1','B',['deathtouch'])}},
+'Ophiomancer':{mant:{de:'todos',aun:1,si:function(k){return !k.campo(y(mia,cr,es('Snake'))).length},f:ficha(1,'Snake','1/1','B',['deathtouch'])}},
 'Phyrexian Rager':{entra:{f:function(k){k.robar(k.yo,1);k.vida(k.yo,-1)}}},
 'Rotlung Reanimator':{aMuere:{si:function(k){return k.d.id===k.id||/Cleric/.test(k.d.t)},f:ficha(1,'Zombie','2/2','B')}},
 'Royal Assassin':{act:[{x:'Destruye una criatura girada',gira:1,tg:T('una criatura girada',y(cr,function(S,i){return C(S,i).tap})),f:mata()}]},
@@ -201,12 +203,12 @@ var R={
 'Night // Day':{mit:[{tg:CR,r:function(k){k.mod(k.tg[0],-1,-1)}},{tg:JU,r:function(k){k.campo(cr,+k.tg[0][1]).forEach(function(i){k.mod(i,1,1)})}}]},
 'Charcoal Diamond':{},
 'Breeding Pit':{mant:{f:paga0('{B}{B}','para conservar Breeding Pit',null,sacrificate)},fin:{f:ficha(1,'Thrull','0/1','B')}},
-'Pestilence':{act:[{x:'1 de daño a cada criatura y jugador',c:'{B}',f:function(k){k.danoTodos(cr,1,1)}}],fin:{de:'todos',si:function(k){return !k.campo(cr).length},f:sacrificate}},
+'Pestilence':{act:[{x:'1 de daño a cada criatura y jugador',c:'{B}',f:function(k){k.danoTodos(cr,1,1)}}],fin:{de:'todos',aun:1,si:function(k){return !k.campo(cr).length},f:sacrificate}},
 
 /* ---------- rojo ---------- */
 'Grim Lavamancer':{act:[{x:'Exiliar 2 cartas de tu cementerio: 2 de daño',c:'{R}',gira:1,tg:ANY,si:function(k){return k.S.seats[k.yo].grave.length>=2},pago:function(k){k.elige(k.yo,'Coste: exilia dos cartas de tu cementerio',k.S.seats[k.yo].grave.slice(),2,2).forEach(function(i){k.exilia(i)})},f:dano(2)}]},
 'Jackal Pup':{danado:{f:function(k){k.dano(P[k.yo],k.d.n)}}},
-'Kird Ape':{},'Ironclaw Orcs':{},'Mogg Flunkies':{},'Rorix Bladewing':{},'Covetous Dragon':{},'Anger':{},'Fire Diamond':{},
+'Kird Ape':{},'Ironclaw Orcs':{},'Mogg Flunkies':{},'Rorix Bladewing':{},'Covetous Dragon':{estado:{si:function(k){return k.enMesa(k.id)&&!k.campo(y(mia,art0)).length},f:sacrificate}},'Anger':{},'Fire Diamond':{},
 'Mogg Fanatic':{act:[{x:'Sacrificar: 1 de daño',sac:1,tg:ANY,f:dano(1)}]},
 'Skirk Prospector':{act:[{x:'Sacrificar un Goblin: agrega {R}',mana:1,pago:sacCr(y(cr,es('Goblin')),'un Goblin'),f:function(k){k.mana(k.yo,'R')}}]},
 'Fireslinger':{act:[{x:'Gira: 1 de daño, y 1 a ti',gira:1,tg:ANY,f:function(k){k.dano(k.tg[0],1);k.dano(P[k.yo],1)}}]},
@@ -262,7 +264,7 @@ var R={
 'Thornscape Battlemage':{kick:[{c:'{R}',x:'{R}: 2 de daño'},{c:'{W}',x:'{W}: destruye un artefacto'}],entra:[{si:function(k){return k.k0},tg:ANY,f:dano(2)},{si:function(k){return k.k1},tg:AR,f:mata()}]},
 'Timmy, Power Gamer':{act:[{x:'Pone en la mesa una criatura de tu mano',c:'{4}',f:function(k){var i=k.uno(k.yo,'Timmy: ¿qué criatura pones en la mesa?',k.mano0(k.yo).filter(function(i){return crea(k.S,i)}),{min:0});if(i)k.pon(i,k.yo)}}]},
 'Ravenous Baloth':{act:[{x:'Sacrificar una Beast: ganas 4 vidas',pago:sacCr(y(cr,es('Beast')),'una Beast'),f:function(k){k.vida(k.yo,4)}}]},
-'Erhnam Djinn':{mant:{tg:T('una criatura rival que no sea Wall',y(cr,suya,no(es('Wall')))),siempre:1,uno:1,f:function(k){k.bosque(k.tg[0])}}},
+'Erhnam Djinn':{mant:{tg:T('una criatura rival que no sea Wall',y(cr,suya,no(es('Wall')))),uno:1,f:function(k){k.bosque(k.tg[0])}}},
 'Deranged Hermit':{entra:{f:ficha(4,'Squirrel','1/1','G')}},
 'Verdant Force':{mant:{de:'todos',f:ficha(1,'Saproling','1/1','G')}},
 'Weatherseed Treefolk':{muere:{f:vuelve}},
@@ -338,8 +340,9 @@ var R={
 'Icy Manipulator':{act:[{x:'Girar un artefacto, criatura o tierra',c:'{1}',gira:1,tg:T('un artefacto, criatura o tierra',o(o(art0,cr),ti)),f:function(k){k.gira(k.tg[0])}}]},
 "Nevinyrral's Disk":{act:[{x:'Destruye artefactos, criaturas y encantamientos',c:'{1}',gira:1,f:function(k){k.arrasa(o(o(art0,cr),enc))}}]},
 'Phyrexian Processor':{como:function(k){var m=Math.max(0,k.S.seats[k.yo].life),n=k.numero(k.yo,'Phyrexian Processor: ¿cuántas vidas pagas?',0,m);if(n)k.vida(k.yo,-n);C(k.S,k.id).pagado=n;C(k.S,k.id).nota='pagó '+n},act:[{x:'Crear un Minion X/X',c:'{4}',gira:1,antes:function(k){k.d.n=C(k.S,k.id).pagado||0},f:function(k){k.ficha(1,'Phyrexian Minion',k.d.n+'/'+k.d.n,'B')}}]},
-'Serrated Arrows':{mant:{si:function(k){return !((C(k.S,k.id).cnt||{}).arrowhead)},f:sacrificate},act:[{x:'Gira y quita un contador: contador -1/-1 a una criatura',gira:1,quita:'arrowhead',tg:CR,f:function(k){k.cont(k.tg[0],'-1/-1',1)}}]},
-'Smokestack':{mant:{de:'todos',f:function(k){var n=(C(k.S,k.id).cnt||{}).soot||0;if(n)k.sacN(k.S.turn,perm,n,n===1?'un permanente':n+' permanentes');if(k.S.turn===k.yo&&k.enMesa(k.id)&&k.sino(k.yo,'¿Pones un contador en Smokestack?'))k.cont(k.id,'soot',1)}}},
+'Serrated Arrows':{mant:{aun:1,si:function(k){return !(((C(k.S,k.id)||{}).cnt||{}).arrowhead)},f:sacrificate},act:[{x:'Gira y quita un contador: contador -1/-1 a una criatura',gira:1,quita:'arrowhead',tg:CR,f:function(k){k.cont(k.tg[0],'-1/-1',1)}}]},
+'Smokestack':{mant:[{de:'todos',txt:'se sacrifican permanentes',f:function(k){var n=((k.enMesa(k.id)?C(k.S,k.id):k.li).cnt||{}).soot||0;if(n)k.sacN(k.S.turn,perm,n,n===1?'un permanente':n+' permanentes')}},
+  {de:'yo',txt:'pones un contador',f:function(k){if(k.enMesa(k.id)&&k.sino(k.yo,'¿Pones un contador en Smokestack?'))k.cont(k.id,'soot',1)}}]},
 'Predator, Flagship':{act:[{x:'Una criatura vuela este turno',c:'{2}',tg:CR,f:function(k){k.kw(k.tg[0],'flying')}},{x:'Destruye una criatura con volar',c:'{5}',gira:1,tg:T('una criatura con volar',y(cr,vuela)),f:mata()}]},
 
 /* ---------- tierras ---------- */
@@ -352,7 +355,7 @@ var R={
 'Quicksand':{act:[{x:'Sacrificar: -1/-2 a una atacante sin volar',gira:1,sac:1,tg:T('una atacante sin volar',y(cr,no(vuela),function(S,i){return C(S,i).atk})),f:function(k){k.mod(k.tg[0],-1,-2)}}]},
 'Wasteland':{act:[{x:'Sacrificar: destruye una tierra no básica',gira:1,sac:1,tg:T('una tierra no básica',y(ti,no(bas))),f:mata()}]},
 "Volrath's Stronghold":{act:[{x:'Una criatura de tu cementerio va sobre tu biblioteca',c:'{1}{B}',gira:1,tg:G('una criatura de tu cementerio',crea),f:function(k){k.arriba(k.tg[0])}}]},
-'Thran Quarry':{fin:{de:'todos',si:function(k){return !k.campo(y(cr,mia)).length},f:sacrificate}}
+'Thran Quarry':{fin:{de:'todos',aun:1,si:function(k){return !k.campo(y(cr,mia)).length},f:sacrificate}}
 };
 ['Adarkar Wastes','Skycloud Expanse','Darkwater Catacombs','Underground River','Shadowblood Ridge','Sulfurous Springs','Karplusan Forest','Mossfire Valley','Brushland','Sungrass Prairie','Caves of Koilos','Salt Flats','Caldera Lake','Shivan Reef','Llanowar Wastes','Pine Barrens','Battlefield Forge','Scabland','Skyshroud Forest','Yavimaya Coast','City of Brass','Gemstone Mine','Grand Coliseum','Reflecting Pool','Tainted Field','Tainted Wood'].forEach(function(n){R[n]={}});
 return R}
