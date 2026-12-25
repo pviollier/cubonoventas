@@ -258,6 +258,9 @@ function menuDe(el,tit,ops,x,y){var m=$('#menu');m.innerHTML=(tit?'<b>'+esc(tit)
 function dado(el){function t(a){return function(){if(haz(a)||red&&!red.anf)return;var l=V.log[V.log.length-1];if(l)toast((V.seats[l.s]?V.seats[l.s].name+' ':'')+l.x)}}
   menuDe(el,'Dado',[['Dado de 6',t({t:'dado',n:6})],['Dado de 20',t({t:'dado',n:20})],['Otro dado',function(){pideTxt('¿De cuántas caras?','10',function(v){t({t:'dado',n:v})()})}],['Moneda',t({t:'moneda'})]],pos[0],pos[1])}
 function alAzar(el){var d=function(n){return function(){haz({t:'azar',s:yo,n:n})}},t=V.seats[yo].handN,o=[];[1,2,3].forEach(function(n){if(n<=t)o.push(['Descartar '+n,d(n)])});if(t>3)o.push(['Otra cantidad',function(){pideTxt('¿Cuántas descartas al azar?','4',function(v){haz({t:'azar',s:yo,n:v})})}]);menuDe(el,'Descartar de tu mano al azar',o,pos[0],pos[1])}
+function contadores(id){var c=V.cards[id],p=function(k,n){return function(){haz({t:'contador',id:id,k:k,d:n})}},o=[];
+  if(M.criatura(c)||c.pt)['+1/+1','-1/-1','-0/-1','-2/-1'].forEach(function(k){o.push(['Uno '+k,p(k,1)])});o.push(['Varios…',function(){pideTxt('¿Cuántos y cuáles?','2 -1/-1',function(v){var m=/^\s*(\d+)\s+(.+)$/.exec(v);haz({t:'contador',id:id,k:(m?m[2]:v).trim(),d:m?+m[1]:1})})}],['Con otro nombre…',function(){pideTxt('Nombre del contador','carga',function(v){haz({t:'contador',id:id,k:v,d:1})})}]);
+  menuDe(null,'Contadores en '+M.nom(c),o,pos[0],pos[1])}
 function opciones(id){
   var c=V.cards[id],w=M.donde(V,id),d=M.dat(c),o=[],f=function(t,a){o.push([t,function(){haz(Object.assign({id:id},a))}])},mz=function(t,z,x){f(t,Object.assign({t:'mover',a:z},x||{}))},mio=w.s===yo;
   if(w.z==='hand'&&mio){
@@ -271,12 +274,13 @@ function opciones(id){
   else if(w.z==='hand'){mz('Que la descarte','grave');mz('Exiliar','exile')}
   else if(w.z==='stack'){f('Resuelto',{t:'resolver'});mz('Contrarrestar (al cementerio)','grave');mz('Devolver a la mano','hand');mz('Sobre la biblioteca','lib',{pos:0});mz('Exiliar','exile');f('Resuelto, vuelve a la mano (buyback)',{t:'resolver',mano:true})}
   else{
-    f(c.tap?'Enderezar':'Girar',{t:'girar',ids:[id]});if(d.ab!=null||c.att||d.mo)o.push(['Activar habilidad…',function(){pideTxt('¿Qué hace?','',function(v){if(haz({t:'habilidad',id:id,x:v}))return;if(rival&&rival.puede('hechizo'))rival.responde('responder')})}]);
+    if(mio&&c.n==='Wall of Roots'&&!c.fd)f('Contador -0/-1: agregar {G}',{t:'raices'});
+    f(c.tap?'Enderezar':'Girar',{t:'girar',ids:[id]});o.push(['Poner contador…',function(){contadores(id)}]);if(d.ab!=null||c.att||d.mo)o.push(['Activar habilidad…',function(){pideTxt('¿Qué hace?','',function(v){if(haz({t:'habilidad',id:id,x:v}))return;if(rival&&rival.puede('hechizo'))rival.responde('responder')})}]);
     if(c.fd||d.mo)f(c.fd?'Dar vuelta'+(d.mo?' ('+d.mo+')':''):'Poner boca abajo',{t:'voltear'});
     f('Destruir (respeta regeneración)',{t:'destruir'});mz('Al cementerio o sacrificar','grave');mz('Exiliar','exile');mz('A la mano de su dueño','hand');mz('Sobre la biblioteca','lib',{pos:0});
     if(M.criatura(c)||c.pt){o.push(['Hacerle X de daño',function(){pideTxt('¿Cuánto daño?','2',function(v){haz({t:'dano',id:id,d:v})})}]);o.push(['+X/+X hasta fin de turno',function(){pideTxt('Fuerza/resistencia','+2/+2',function(v){var q=v.split('/');haz({t:'mod',id:id,p:q[0],r:q[1]==null?q[0]:q[1]})})}]);f('Preparar regeneración',{t:'regenerar'})}
     o.push(['Fijar fuerza/resistencia',function(){pideTxt('Fuerza/resistencia',(M.fr(V,id)||[2,2]).join('/'),function(v){var q=v.split('/');haz({t:'fr',id:id,p:q[0],r:q[1]})})}]);
-    f('Contador +1/+1',{t:'contador',k:'+1/+1',d:1});Object.keys(c.cnt||{}).forEach(function(k){f('Quitar contador '+k,{t:'contador',k:k,d:-1});if(k!=='+1/+1')f('Otro contador '+k,{t:'contador',k:k,d:1})});o.push(['Otro contador…',function(){pideTxt('Nombre del contador','-1/-1',function(v){haz({t:'contador',id:id,k:v,d:1})})}]);
+Object.keys(c.cnt||{}).forEach(function(k){f('Quitar contador '+k,{t:'contador',k:k,d:-1});f('Otro contador '+k,{t:'contador',k:k,d:1})});
     o.push([c.att?'Mover a otra carta…':'Adjuntar a…',function(){apunta('¿A qué carta va '+M.nom(c)+'?',function(q){haz({t:'adjuntar',id:id,a:q})})}]);if(c.att)f('Soltar',{t:'adjuntar',a:null});
     if(V.seats[1])f(w.s===yo?'Dar el control al rival':'Tomar el control',{t:'mover',a:'field',s:1-w.s});o.push(['Copiar a otra carta…',function(){apunta('¿Qué copia?',function(q){haz({t:'copiar',id:id,de:q})})}]);f(c.nunt?'Se endereza normalmente':'No se endereza en su turno',{t:'nunt'});o.push(['Nota…',function(){pideTxt('Nota',c.nota||'',function(v){haz({t:'nota',id:id,x:v})})}])}
   return o}
@@ -298,6 +302,7 @@ function toca(id){ // clic simple
   if(V.atq&&V.turn!==yo&&!V.blqOk){
     if(w.s===yo&&w.z==='field'&&M.criatura(c)&&!c.tap){if(c.blk)haz({t:'desbloquear',id:id});else{U.bloq=U.bloq===id?null:id;pinta()}return}
     if(U.bloq&&c.atk){var b=U.bloq;U.bloq=null;haz({t:'bloquear',id:b,a:id});return}}
+  if(w.z==='field'&&w.s===yo&&c.n==='Wall of Roots'&&!c.fd&&!U.atq)return menuDe(null,'Wall of Roots',[['Contador -0/-1: agregar {G}',function(){haz({t:'raices',id:id})}],[c.tap?'Enderezar':'Girar',function(){haz({t:'girar',ids:[id]})}],['Más opciones…',function(){abreMenu(id)}]],pos[0],pos[1]);
   if(w.z==='field'&&w.s===yo){var dm=M.dat(c),mn=!c.fd&&!c.tap&&dm.mn&&!dm.mc&&!(M.criatura(c)&&c.sick)?dm.mn:null;
     if(mn){var ops=mn.length===1?mn[0].split(''):[mn[0][0]];if(ops.length===1)return haz({t:'girar_mana',id:id,k:ops[0]});
       return menuDe(null,'¿Qué maná?',ops.map(function(k){return [{W:'Blanco',U:'Azul',B:'Negro',R:'Rojo',G:'Verde',C:'Incoloro'}[k],function(){haz({t:'girar_mana',id:id,k:k})}]}).concat([['Girar sin maná',function(){haz({t:'girar',ids:[id]})}]]),pos[0],pos[1])}

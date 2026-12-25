@@ -107,7 +107,9 @@ function nom(c){return c.fd?'una carta boca abajo':c.n}
 function manaLibre(S,s){return S.seats[s].field.reduce(function(a,id){var c=S.cards[id],d=dat(c);return a+(c&&d.mn&&!c.tap&&!c.fd&&!(criatura(c)&&c.sick)?d.mn.length-(d.mc||0):0)},0)+(S.seats[s].pool||'').length}
 
 /* ---------- mover ---------- */
-function limpia(c){['tap','cnt','dmg','mod','att','fd','pt','anim','sick','atk','blk','regen','nota','kw','tg','x','ctl','de','fijo','copia','echo','nunt','bloqueada'].forEach(function(k){delete c[k]})}
+// Una criatura con resistencia 0 o menos, o con daño letal tras un contador, va al cementerio.
+function sinResistencia(S,id){var c=S.cards[id],w=c&&donde(S,id),f=w&&w.z==='field'&&criatura(c)&&fr(S,id);if(!f)return;if(f[1]<=0){anota(S,null,nom(c)+' muere (resistencia '+f[1]+')');mover(S,id,'grave')}else if(c.dmg>=f[1])destruye(S,id,'daño')}
+function limpia(c){['tap','cnt','dmg','mod','att','fd','pt','anim','sick','atk','blk','regen','nota','kw','tg','x','ctl','de','fijo','copia','echo','nunt','bloqueada','raiz'].forEach(function(k){delete c[k]})}
 function saca(S,id){var w=donde(S,id);if(!w)return null;(w.z==='stack'?S.stack:S.seats[w.s][w.z]).splice(w.i,1);return w}
 function mover(S,id,a,op){
   op=op||{};var c=S.cards[id];if(!c)return null;var w=saca(S,id);if(!w)return null;
@@ -231,7 +233,9 @@ function act0(S,by,a){
     if(g.length)anota(S,by,'gira '+g.map(function(x){return nom(S.cards[x])}).join(', '));if(e.length)anota(S,by,'endereza '+e.map(function(x){return nom(S.cards[x])}).join(', '));return '';
   case 'enderezar_todo':P.field.forEach(function(x){S.cards[x].tap=false});anota(S,by,'endereza todo');return '';
   case 'nunt':c.nunt=!c.nunt;anota(S,by,nom(c)+(c.nunt?' no se endereza en su paso de enderezar':' se endereza normalmente'));return '';
-  case 'contador':n=num(a.d,-99,99);var kk=txt(a.k,20)||'+1/+1';c.cnt=c.cnt||{};c.cnt[kk]=Math.max(0,(c.cnt[kk]||0)+n);if(!c.cnt[kk])delete c.cnt[kk];anota(S,by,(n<0?'quita '+(-n):'pone '+n)+' contador '+kk+' en '+nom(c));return '';
+  case 'contador':n=num(a.d,-99,99);var kk=txt(a.k,20)||'+1/+1';c.cnt=c.cnt||{};c.cnt[kk]=Math.max(0,(c.cnt[kk]||0)+n);if(!c.cnt[kk])delete c.cnt[kk];anota(S,by,(n<0?'quita '+(-n):'pone '+n)+' contador '+kk+' en '+nom(c));sinResistencia(S,a.id);return '';
+  case 'raices':if(c.n!=='Wall of Roots'||c.fd||w.z!=='field'||w.s!==by)return 'Esa carta no puede hacer eso';if(c.raiz===S.tn)return 'Wall of Roots ya dio maná este turno';
+    c.raiz=S.tn;c.cnt=c.cnt||{};c.cnt['-0/-1']=(c.cnt['-0/-1']||0)+1;P.pool=(P.pool||'')+'G';anota(S,by,'pone un contador -0/-1 en Wall of Roots y agrega G');sinResistencia(S,a.id);return '';
   case 'dano':n=num(a.d,-99,99);c.dmg=Math.max(0,(c.dmg||0)+n);anota(S,by,'marca '+n+' de daño en '+nom(c));var f=fr(S,a.id);if(w.z==='field'&&f&&n>0&&c.dmg>=f[1])destruye(S,a.id,'daño');
     if(n>0&&c.n==='Jackal Pup'&&!c.fd)vida(S,w.s,-n,'Jackal Pup');return '';
   case 'mod':c.mod=c.mod||[0,0];c.mod[0]+=num(a.p,-99,99);c.mod[1]+=num(a.r,-99,99);anota(S,by,'da '+sg(num(a.p,-99,99))+'/'+sg(num(a.r,-99,99))+' a '+nom(c)+' hasta fin de turno');
