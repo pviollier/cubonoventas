@@ -136,3 +136,7 @@ kbd{font-family:inherit;font-size:12px;font-weight:600;line-height:1;margin-left
 .gru>.pz:not(:last-child):not(.aur) .cL .pun{display:none}.gru .cL:hover .pun{display:grid!important}
 .campo .pun{width:min(22px,calc(var(--cw)*.3));height:min(26px,calc(var(--cw)*.36));font-size:min(19px,calc(var(--cw)*.28))}
 #dlg h3{font-size:17px;margin:14px 0 0}#dlg h3 small{display:block;font-weight:400;font-size:14px}@media(hover:none){kbd{display:none}}
+.reparto{display:grid;gap:4px;flex:1 1 320px}.reparto>div{display:grid;grid-template-columns:minmax(0,1fr) 44px 34px 44px 92px;align-items:center;gap:4px}.reparto b{text-align:center;font-size:20px}.reparto em{font-style:normal;font-size:14px;padding-left:4px}.reparto button{padding:0}
+#dlg .arma{width:min(860px,100%)}.arma .lista{max-height:46vh}.arma .lista small{white-space:nowrap}.arma .bas{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}.arma .bas div{display:flex;align-items:center;gap:6px}.arma .bas button{padding:0;width:34px;min-height:34px}
+/* Mientras se reparte el daño las flechas no tapan las filas */
+body:has(.reparto) #flechas{opacity:.15}
