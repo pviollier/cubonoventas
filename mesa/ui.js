@@ -116,7 +116,7 @@ function armaRival(){
   rival=I.Rival({S:function(){return S},pregunta:function(t){ctl=new AbortController();return sample.json(t,{cache:false,modelTier:modelo,signal:ctl.signal})},motivo:function(e){return ERR[e&&e.code]||'Claude no pudo contestar.'},
     cambio:function(x){if(x==='vida')toast('Alguien quedó sin vida. Puedes terminar la partida.');guarda();pinta()},listo:function(x){setTimeout(trasRespuesta,0)}});return true}
 function trasRespuesta(){if(!S)return;if(U.finTurno){U.finTurno=false;return pasa()}
-  var t=S.stack[S.stack.length-1],c=S.cards[t];if(t&&c.ctl===0&&!c.habil&&(c.fd||M.permanente(M.dat(c)))){M.act(S,0,{t:'resolver',id:t});if(rival)rival.toco();guarda()}pinta()}
+  var t=S.stack[S.stack.length-1],c=S.cards[t];if(t&&c.ctl===0&&(c.habil?c.ef&&c.ef.length:c.fd||M.permanente(M.dat(c)))){M.act(S,0,{t:'resolver',id:t});if(rival)rival.toco();guarda()}pinta()}
 
 /* ---------- acciones ---------- */
 /* Copia privada de la partida en curso, para que Claude lea desde el proyecto lo que se escribió en la mesa. */
@@ -175,7 +175,7 @@ function carta(id,cl){
   var im=!c.fd&&!c.tok&&IMG[c.copia||c.n];
   return '<div '+(im?'style="background-image:url('+im+')" ':'')+'class="ca '+(im?'foto ':'')+col+' '+(cl||'')+(U.sel.indexOf(id)>=0||U.bloq===id?' sel':'')+(c.atk||U.atq&&U.atq.indexOf(id)>=0?' atk':'')+(c.blk?' blk':'')+(w.z==='field'&&c.sick&&M.criatura(c)?' sick':'')+'" data-id="'+id+'" tabindex="0" role="button" aria-label="'+esc(oc?'Carta boca abajo':c.n)+(c.tap?', girada':'')+'"><span class="no">'+esc(oc?'Boca abajo':c.fd?'Boca abajo: '+c.n:c.copia||c.n)+'</span>'+
    (c.fd?'':'<span class="co">'+(d.c?String(d.c).split(' // ').map(pips).join('<b>/</b>'):d.mn&&/Land/.test(d.t)?d.mn.map(function(z){return z.length>4?'<i class="pip" style="font-style:normal">★</i>':pips(z.split('').map(function(y){return '{'+y+'}'}).join(''))}).join(''):'')+'</span><span class="no2">'+esc([(d.kw||[]).map(function(z){return z==='proC'?'protección de criaturas':/^pro/.test(z)?'protección de '+{W:'blanco',U:'azul',B:'negro',R:'rojo',G:'verde'}[z[3]]:z}).join(', '),d.x||''].filter(Boolean).join('. '))+'</span>')+
-   '<span class="ti" '+(f?'style="padding-right:34px"':'')+'>'+esc(c.fd?'Criatura':tipo(d.t))+'</span>'+(ma.length?'<span class="ma">'+ma.map(function(z){return '<i>'+esc(z)+'</i>'}).join('')+'</span>':'')+(f?'<span class="pt">'+f[0]+'/'+f[1]+'</span>':'')+'</div>'}
+   '<span class="ti" '+(f?'style="padding-right:34px"':'')+'>'+esc(c.fd?'Criatura':tipo(d.t))+'</span>'+(ma.length?'<span class="ma">'+ma.map(function(z){return '<i>'+esc(z)+'</i>'}).join('')+'</span>':'')+(f?'<span class="pt">'+f[0]+'/'+f[1]+'</span>':'')+'<span class="pun" title="Opciones" aria-hidden="true">⋮</span></div>'}
 function tipo(t){return t.replace('Legendary ','').replace('Basic Land — ','Tierra ').replace('Token Creature','Ficha').replace('Artifact Creature','Artefacto').replace('Creature — ','').replace('Enchantment — Aura','Aura').replace('Enchantment','Encantamiento').replace(/^Artifact/,'Artefacto').replace(/^Land/,'Tierra').replace('Instant // Instant','Instantáneo').replace('Instant','Instantáneo').replace('Sorcery','Conjuro')}
 function pips(c){return M.simbolos(c).map(function(z){return '<i class="pip p'+esc(z)+'" style="font-style:normal">'+esc(z)+'</i>'}).join('')}
 function pieza(id){var c=V.cards[id],a=V.seats[0].field.concat(V.seats[1]?V.seats[1].field:[]).filter(function(x){return V.cards[x].att===id});
@@ -242,7 +242,7 @@ function medidas(){var h=innerHeight,w=innerWidth,dos=V&&V.seats[1],m=document.d
   var cwm=w<820?84:Math.max(80,Math.min(124,h*.115)),libre=h-cwm*1.4-105,cw=Math.max(50,Math.min(104,libre/(dos?4.3:2.4)/1.4));if(w<820)cw=Math.min(cw,h<900?56:66);
   m.style.setProperty('--cw',Math.round(cw)+'px');m.style.setProperty('--cwm',Math.round(cwm)+'px')}
 function zoom(id){var z=$('.zoom');if(!z)return;var c=id&&V.cards[id];if(!c){if(!z.innerHTML)z.innerHTML='<p>Pasa el cursor sobre una carta para verla. Clic: girar o jugar. Clic derecho: opciones. Arrastrar con clic derecho: flecha hacia el objetivo. Clic en el mazo: robar, barajar, mirar.</p>';return}
-  U.zoom=id;var oc=c.n==='Boca abajo';z.innerHTML=carta(id)+(oc||c.tok?'':'<p><a href="'+esc(cruza(c.copia||c.n))+'" target="_blank" rel="noopener">Texto oficial de '+esc(c.copia||c.n)+'</a></p>');var q=$('.ca',z);q.removeAttribute('data-id');q.removeAttribute('tabindex');q.removeAttribute('role')}
+  U.zoom=id;var oc=c.n==='Boca abajo';z.innerHTML=carta(id)+(oc||c.tok?'':'<p><a href="'+esc(cruza(c.copia||c.n))+'" target="_blank" rel="noopener">Texto oficial de '+esc(c.copia||c.n)+'</a></p>');var q=$('.ca',z);q.removeAttribute('data-id');q.removeAttribute('tabindex');q.removeAttribute('role');$('.pun',q).remove()}
 function espera(){app.innerHTML='<main class="prep"><h1>Mesa '+esc(red.cod)+'</h1><p class="bajada">'+esc(redTxt==='ok'?'Conectados. Repartiendo…':redTxt||'Conectando…')+'</p>'+(red.anf?'<section class="caja"><h2>Invita a la otra persona</h2><p>Mándale este enlace y deja esta pestaña abierta.</p><input id="enl" readonly value="'+esc(location.href.split('#')[0]+'#mesa='+red.cod)+'"><div class="fila fin"><button class="pri" data-p="enlace">Copiar enlace</button><button data-p="salir">Salir</button></div></section>':'<p><button data-p="salir">Salir</button></p>')+'</main>'}
 function verZona(z,s){
   var Q=V.seats[s],n={grave:'Cementerio',exile:'Exilio',hand:'Mano',lib:'Biblioteca'}[z];
@@ -258,11 +258,36 @@ function menuDe(el,tit,ops,x,y){var m=$('#menu');m.innerHTML=(tit?'<b>'+esc(tit)
 function dado(el){function t(a){return function(){if(haz(a)||red&&!red.anf)return;var l=V.log[V.log.length-1];if(l)toast((V.seats[l.s]?V.seats[l.s].name+' ':'')+l.x)}}
   menuDe(el,'Dado',[['Dado de 6',t({t:'dado',n:6})],['Dado de 20',t({t:'dado',n:20})],['Otro dado',function(){pideTxt('¿De cuántas caras?','10',function(v){t({t:'dado',n:v})()})}],['Moneda',t({t:'moneda'})]],pos[0],pos[1])}
 function alAzar(el){var d=function(n){return function(){haz({t:'azar',s:yo,n:n})}},t=V.seats[yo].handN,o=[];[1,2,3].forEach(function(n){if(n<=t)o.push(['Descartar '+n,d(n)])});if(t>3)o.push(['Otra cantidad',function(){pideTxt('¿Cuántas descartas al azar?','4',function(v){haz({t:'azar',s:yo,n:v})})}]);menuDe(el,'Descartar de tu mano al azar',o,pos[0],pos[1])}
+// Activa una habilidad leída de la nota: paga el coste paso a paso, elige objetivo y la pone en la pila.
+function activa(id,h){
+  var c=V.cards[id],sale=Date.now(),L=[];if(h.gira&&c.tap)return toast(M.nom(c)+' ya está girada');if(h.gira&&M.criatura(c)&&c.sick&&!M.tiene(V,id,'haste'))return toast(M.nom(c)+' acaba de entrar y no puede girarse');
+  var kc=h.quita&&Object.keys(c.cnt||{})[0];if(h.quita&&!kc)return toast('No le quedan contadores');
+  function rep(e,t){e=Object.assign({},e);if(e.t==='golpe')return /^s[01]$/.test(t)?{t:'vida',s:+t[1],d:-e.n,por:M.nom(c)}:{t:'dano',id:t,d:e.n};
+    if(e.id==='Y')e.id=id;if(e.id==='H')e.id=c.att||id;if(e.id==='T')e.id=t;if(e.ids)e.ids=[e.id];if(e.s==='Y')e.s=yo;return e}
+  function fin(t,col,x){
+    if(h.coste){var p=sugiere(id,h.coste,x)||!h.gira&&sugiere('',h.coste,x);if(!p)return toast('No alcanza el maná para '+h.coste);if((p.length||M.simbolos(h.coste).join('')!=='0')&&haz({t:'pagar',ids:p,coste:h.coste,x:x}))return}
+    if(h.gira&&haz({t:'girar',ids:[id],v:true}))return;if(h.quita)haz({t:'contador',id:id,k:kc,d:-1});if(h.azar)haz({t:'azar',s:yo,n:1});
+    L.forEach(function(z){haz(z[0]==='girar'?{t:'girar',ids:[z[1]],v:true}:{t:'mover',id:z[1],a:'grave'})});
+    var ef=h.ef.filter(function(e){return t||e.t!=='golpe'&&e.id!=='T'}).map(function(e){e=rep(e,t);if(e.k==='pro')e.k='pro'+col;return e});
+    if(h.mana){haz({t:'mana',x:h.mana});if(h.sac)haz({t:'mover',id:id,a:'grave'});return}
+    if(haz({t:'habilidad',id:id,x:h.x+(x!=null?' (X='+x+')':''),tg:t?[t]:undefined,ef:ef}))return;if(h.sac)haz({t:'mover',id:id,a:'grave'});
+    if(h.falta.length)toast('Falta pagar a mano: '+h.falta.join(', '));if(red)return;if(rival&&rival.puede('hechizo'))rival.responde('responder');else trasRespuesta()}
+  function obj(x){if(!h.obj)return fin(null,null,x);
+    apunta('Elige '+h.obj,function(t){if(!t)return fin(null,null,x);var jug=/^s[01]$/.test(t);if(jug&&!/jugador/.test(h.obj)||!jug&&(h.obj==='un jugador'||M.donde(V,t).z!=='field')){toast('Ese objetivo no sirve');return setTimeout(function(){obj(x)},0)}
+      if(h.color)return setTimeout(function(){dialogo('¿Protección de qué color?',[['Blanco','W'],['Azul','U'],['Negro','B'],['Rojo','R'],['Verde','G']].map(function(q){return [q[0],function(){fin(t,q[1],x)}]}))},0);
+      setTimeout(function(){fin(t,null,x)},0)},{sin:true})}
+  var cola=[];h.pasos.forEach(function(p){for(var i=0;i<p.n;i++)cola.push(p)});
+  function paso(x){var p=cola[0];if(!p)return obj(x);
+    apunta('Coste: elige '+(p.v==='girar'?'una de tus criaturas para girar':p.z==='hand'?'qué descartas ('+p.que+')':'qué sacrificas ('+p.que+')'),function(t){
+      var w=t&&V.cards[t]&&M.donde(V,t),k=w&&V.cards[t];if(!w||w.s!==yo||w.z!==(p.z||'field')||L.some(function(z){return z[1]===t})||p.v==='girar'&&(k.tap||t===id||!M.criatura(k))||/^criatura/.test(p.que)&&!M.criatura(k)&&!/Creature/.test(M.dat(k).t)){toast('Esa no sirve para el coste')}else{L.push([p.v,t]);cola.shift()}
+      setTimeout(function(){paso(x)},0)})}
+  if(/\{X\}/.test(h.coste))pideTxt('¿Cuánto vale X?','1',function(v){paso(Math.max(0,parseInt(v,10)||0))});else paso(null)}
 function contadores(id){var c=V.cards[id],p=function(k,n){return function(){haz({t:'contador',id:id,k:k,d:n})}},o=[];
   if(M.criatura(c)||c.pt)['+1/+1','-1/-1','-0/-1','-2/-1'].forEach(function(k){o.push(['Uno '+k,p(k,1)])});o.push(['Varios…',function(){pideTxt('¿Cuántos y cuáles?','2 -1/-1',function(v){var m=/^\s*(\d+)\s+(.+)$/.exec(v);haz({t:'contador',id:id,k:(m?m[2]:v).trim(),d:m?+m[1]:1})})}],['Con otro nombre…',function(){pideTxt('Nombre del contador','carga',function(v){haz({t:'contador',id:id,k:v,d:1})})}]);
   menuDe(null,'Contadores en '+M.nom(c),o,pos[0],pos[1])}
 function opciones(id){
   var c=V.cards[id],w=M.donde(V,id),d=M.dat(c),o=[],f=function(t,a){o.push([t,function(){haz(Object.assign({id:id},a))}])},mz=function(t,z,x){f(t,Object.assign({t:'mover',a:z},x||{}))},mio=w.s===yo;
+  if(mio&&(w.z==='field'||w.z==='grave'))M.habilidades(V,id).forEach(function(h){o.push(['★ '+h.x,function(){activa(id,h)}])});
   if(w.z==='hand'&&mio){
     o.push([M.tierra(c)?'Jugar tierra':'Lanzar y pagar',function(){lanza(id)}]);if(!M.tierra(c))o.push(['Lanzar sin girar tierras',function(){lanza(id,{nopaga:true})}]);
     if(d.mo)o.push(['Lanzar boca abajo por {3}',function(){lanza(id,{fd:true})}]);if(d.cy)o.push(['Cycling '+d.cy,function(){var p=sugiere(id,d.cy);if(!p)return toast('No alcanza el maná');haz({t:'pagar',ids:p,coste:d.cy});haz({t:'mover',id:id,a:'grave'});haz({t:'robar',n:1})}]);
@@ -275,7 +300,7 @@ function opciones(id){
   else if(w.z==='stack'){f('Resuelto',{t:'resolver'});mz('Contrarrestar (al cementerio)','grave');mz('Devolver a la mano','hand');mz('Sobre la biblioteca','lib',{pos:0});mz('Exiliar','exile');f('Resuelto, vuelve a la mano (buyback)',{t:'resolver',mano:true})}
   else{
     if(mio&&c.n==='Wall of Roots'&&!c.fd)f('Contador -0/-1: agregar {G}',{t:'raices'});
-    f(c.tap?'Enderezar':'Girar',{t:'girar',ids:[id]});o.push(['Poner contador…',function(){contadores(id)}]);if(d.ab!=null||c.att||d.mo)o.push(['Activar habilidad…',function(){pideTxt('¿Qué hace?','',function(v){if(haz({t:'habilidad',id:id,x:v}))return;if(rival&&rival.puede('hechizo'))rival.responde('responder')})}]);
+    f(c.tap?'Enderezar':'Girar',{t:'girar',ids:[id]});o.push(['Poner contador…',function(){contadores(id)}]);if(mio)o.push(['Otra habilidad…',function(){pideTxt('¿Qué hace?','',function(v){if(haz({t:'habilidad',id:id,x:v}))return;if(rival&&rival.puede('hechizo'))rival.responde('responder')})}]);
     if(c.fd||d.mo)f(c.fd?'Dar vuelta'+(d.mo?' ('+d.mo+')':''):'Poner boca abajo',{t:'voltear'});
     f('Destruir (respeta regeneración)',{t:'destruir'});mz('Al cementerio o sacrificar','grave');mz('Exiliar','exile');mz('A la mano de su dueño','hand');mz('Sobre la biblioteca','lib',{pos:0});
     if(M.criatura(c)||c.pt){o.push(['Hacerle X de daño',function(){pideTxt('¿Cuánto daño?','2',function(v){haz({t:'dano',id:id,d:v})})}]);o.push(['+X/+X hasta fin de turno',function(){pideTxt('Fuerza/resistencia','+2/+2',function(v){var q=v.split('/');haz({t:'mod',id:id,p:q[0],r:q[1]==null?q[0]:q[1]})})}]);f('Preparar regeneración',{t:'regenerar'})}
@@ -314,16 +339,17 @@ function bajo(e){return document.elementsFromPoint(e.clientX,e.clientY).filter(f
 var dr=null,largo=null,sinClic=0;
 document.addEventListener('pointerdown',function(e){
   pos=[e.clientX,e.clientY];if(!e.target.closest('#menu'))$('#menu').hidden=true;var el=e.target.closest('.ca[data-id],.hab[data-id]'),mz=e.target.closest('.m-lib[data-drop]');
+  if(el&&!e.button&&V&&!U.apunta&&V.seats[yo].listo&&e.target.closest('.pun')){pos=[e.clientX,e.clientY];dr={id:el.dataset.id,pun:1,el:el,x:e.clientX,y:e.clientY};return}
   if(mz&&!e.button&&V){dr={mazo:1,el:mz,x:e.clientX,y:e.clientY,on:false};return}
   if(el&&e.button===2&&V){var r=el.getBoundingClientRect();dr={id:el.dataset.id,der:1,el:el,x:e.clientX,y:e.clientY,x0:r.left+r.width/2,y0:r.top+r.height/2,on:false};return}
   if(!el||e.button||el.classList.contains('hab'))return;
   dr={id:el.dataset.id,el:el,x:e.clientX,y:e.clientY,on:false};clearTimeout(largo);if(e.pointerType!=='mouse')largo=setTimeout(function(){if(dr&&!dr.on){var i=dr.id;dr=null;zoom(i);if(!U.apunta)abreMenu(i)}},480)});
 document.addEventListener('pointermove',function(e){
-  if(!dr)return;if(dr.der){if(!dr.on&&Math.hypot(e.clientX-dr.x,e.clientY-dr.y)<8)return;dr.on=true;dr.px=e.clientX;dr.py=e.clientY;flechas();return}
+  if(!dr||dr.pun)return;if(dr.der){if(!dr.on&&Math.hypot(e.clientX-dr.x,e.clientY-dr.y)<8)return;dr.on=true;dr.px=e.clientX;dr.py=e.clientY;flechas();return}
   if(!dr.on){if(Math.hypot(e.clientX-dr.x,e.clientY-dr.y)<8||U.apunta||!$('#dlg').hidden)return;dr.on=true;clearTimeout(largo);if(dr.mazo){dr.g=document.createElement('div');dr.g.className='ca cX';dr.g.textContent='Carta de arriba'}else dr.g=dr.el.cloneNode(true);dr.g.classList.add('fant');dr.g.style.setProperty('--cw',Math.min(dr.el.offsetWidth,90)+'px');document.body.appendChild(dr.g)}
   dr.g.style.left=e.clientX-35+'px';dr.g.style.top=e.clientY-40+'px';var o=bajo(e),t=o&&o.closest('[data-drop]');if(dr.t!==t){if(dr.t)dr.t.classList.remove('sobre');if(t)t.classList.add('sobre');dr.t=t}});
 document.addEventListener('pointerup',function(e){
-  clearTimeout(largo);var d=dr;dr=null;if(!d)return;
+  clearTimeout(largo);var d=dr;dr=null;if(!d)return;if(d.pun){if(V&&V.cards[d.id]){abreMenu(d.id);sinClic=Date.now()}return}
   if(d.der){if(!V||!V.cards[d.id]){flechas();return}if(!d.on){pos=[e.clientX,e.clientY];if(!U.apunta&&V.seats[yo].listo)abreMenu(d.id);return}
     var o0=bajo(e),t0=o0&&(o0.closest('.ca[data-id],.hab[data-id]')),j0=o0&&o0.closest('.colu');if(t0)haz({t:'flecha',id:d.id,a:t0.dataset.id});else if(j0)haz({t:'flecha',id:d.id,a:'s'+j0.dataset.jug});else flechas();return}
   if(d.mazo){if(!d.on)return;d.g.remove();sinClic=Date.now();if(!d.t||!V.seats[yo].listo)return;d.t.classList.remove('sobre');var zz=d.t.dataset.drop;if(zz==='hand')return haz({t:'robar',n:1});if(zz==='campo'+yo)zz='field';if(['field','grave','exile'].indexOf(zz)>=0)haz({t:'de_arriba',a:zz,n:1});return}if(!d.on){if(document.contains(d.el))toca(d.id);return}d.g.remove();if(d.t)d.t.classList.remove('sobre');if(!d.t||!V||!V.cards[d.id])return;

@@ -88,7 +88,7 @@ var MESA_CARTAS=[
 {"n":"Juzám Djinn","c":"{2}{B}{B}","t":"Creature — Djinn","m":4.0,"k":"B","pt":"5/5","i":85,"up":1,"x":"En tu mantención te hace 1 daño."},
 {"n":"Nekrataal","c":"{2}{B}{B}","t":"Creature — Human Assassin","m":4.0,"k":"B","pt":"2/1","i":86,"kw":["first strike"],"x":"Al entrar, destruye una criatura que no sea negra ni artefacto, sin regenerar."},
 {"n":"Fallen Angel","c":"{3}{B}{B}","t":"Creature — Angel","m":5.0,"k":"B","pt":"3/3","i":87,"kw":["flying"],"ab":0,"x":"Sacrifica una criatura: +2/+1 este turno."},
-{"n":"Phyrexian Plaguelord","c":"{3}{B}{B}","t":"Creature — Phyrexian Carrier","m":5.0,"k":"B","pt":"4/4","i":88,"ab":0,"x":"Gira y sacrifica una criatura: -4/-4 a una criatura. Sacrifica una criatura: -1/-1. Hasta fin de turno."},
+{"n":"Phyrexian Plaguelord","c":"{3}{B}{B}","t":"Creature — Phyrexian Carrier","m":5.0,"k":"B","pt":"4/4","i":88,"ab":0,"x":"Gira y sacrifica una criatura: -4/-4 a una criatura. Sacrifica una criatura: -1/-1 a una criatura. Hasta fin de turno."},
 {"n":"Nether Traitor","c":"{B}{B}","t":"Creature — Spirit","m":2.0,"k":"B","pt":"1/1","i":89,"kw":["haste","shadow"],"x":"Cuando otra criatura va a tu cementerio, paga {B} y vuelve del cementerio a la mesa."},
 {"n":"Volrath the Fallen","c":"{3}{B}{B}{B}","t":"Legendary Creature — Phyrexian Shapeshifter","m":6.0,"k":"B","pt":"6/4","i":90,"ab":2,"x":"{1}{B}, descarta una criatura: +X/+X, X = su coste convertido."},
 {"n":"Avatar of Woe","c":"{6}{B}{B}","t":"Creature — Avatar","m":8.0,"k":"B","pt":"6/5","i":91,"kw":["fear"],"ab":0,"abt":1,"x":"Cuesta {6} menos con 10+ criaturas en los cementerios. Gira: destruye una criatura, sin regenerar."},

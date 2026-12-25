@@ -192,6 +192,42 @@ function avisos(S,s,k){
 function num(v,a,b){v=Math.round(+v);if(!isFinite(v))v=0;return Math.max(a,Math.min(b,v))}
 function txt(v,n){return String(v==null?'':v).replace(/\s+/g,' ').slice(0,n||200)}
 // by: asiento que actúa. Devuelve '' o un mensaje de error. Nunca lanza por datos raros de afuera.
+/* ---------- habilidades ----------
+   Lee las habilidades activadas de la nota de una carta ("coste: efecto") y dice qué parte puede hacer la mesa. */
+var EFECTOS=['regenerar','mod','gana_kw','girar','fr','contador','vida','dano','destruir','robar','mover','ficha','mirar','mana'];
+var NUM={un:1,una:1,dos:2,tres:3};
+function numero(x){return NUM[x]||parseInt(x,10)||1}
+function habilidad(tx,zona){
+  var pre=/^((?:(?:En el cementerio|En tu mantención|en tu mantención|Threshold|Reglas de la casa)[,:] )*)(.*)$/.exec(tx),m=/^((?:\{|gira\b|sacrif|descarta|quita)[^:]*): (.+)$/i.exec(pre[2]);if(!m)return null;
+  var k=m[1].toLowerCase(),e=m[2].replace(/\.$/,''),h={x:tx.replace(/\.$/,''),coste:(m[1].match(/\{[^}]+\}/g)||[]).join(''),pasos:[],ef:[],falta:[]},q;
+  if(/En el cementerio/.test(pre[1])||/^(vuelve )?del cementerio/.test(e)?zona!=='grave':zona!=='field')return null;
+  if(/^un maná/.test(e))return null;
+  if(q=/gira otras (\S+)/.exec(k))h.pasos.push({v:'girar',n:numero(q[1]),que:'criaturas enderezadas tuyas'});if(/\bgira\b(?! otras)/.test(k))h.gira=1;
+  if(/sacrif[ií]cal[oa]|sacrifica el aura/.test(k))h.sac=1;else if(q=/sacrifica (\S+) (\S+)/.exec(k))h.pasos.push({v:'grave',n:numero(q[1]),que:q[2],z:'field'});
+  if(/descarta 1 al azar/.test(k))h.azar=1;else if(q=/descarta (\S+) ?(\S+)?/.exec(k))h.pasos.push({v:'grave',n:numero(q[1]),que:q[2]||'carta',z:'hand'});
+  if(/quita un|quítalo/.test(k))h.quita=1;if(q=/exilia (\d+) cartas de tu cementerio/.exec(k))h.falta.push('exilia '+q[1]+' cartas de tu cementerio');
+  if(q=/^agrega ((?:\{[^}]+\})+)/.exec(e))h.mana=simbolos(q[1]).join('');
+  else if(/^regenera/.test(e))h.ef.push({t:'regenerar',id:/^regenera la criatura/.test(e)?'H':'Y'});
+  else if(/^se endereza/.test(e))h.ef.push({t:'girar',ids:['Y'],v:false,id:'Y'});
+  else if(/^vuela/.test(e))h.ef.push({t:'gana_kw',id:'Y',k:'flying'});else if(/^shroud/.test(e))h.ef.push({t:'gana_kw',id:'Y',k:'shroud'});
+  else if(/^una criatura vuela/.test(e)){h.obj='una criatura';h.ef.push({t:'gana_kw',id:'T',k:'flying'})}
+  else if(/^una criatura tuya gana protección de un color/.test(e)){h.obj='una criatura tuya';h.color=1;h.ef.push({t:'gana_kw',id:'T',k:'pro'})}
+  else if(q=/^([+-]\d+)\/([+-]\d+)( an? | a una? )?/.exec(e)){if(q[3])h.obj=e.slice(q[0].length-q[3].length+3).replace(/ este turno$/,'');h.ef.push({t:'mod',id:q[3]?'T':'Y',p:+q[1],r:+q[2]})}
+  else if(q=/^(\d+)\/(\d+) .*este turno/.exec(e)){h.ef.push({t:'fr',id:'Y',p:+q[1],r:+q[2],turno:true});[['volador','flying'],['first strike','first strike'],['trample','trample']].forEach(function(z){if(e.indexOf(z[0])>=0)h.ef.push({t:'gana_kw',id:'Y',k:z[1]})})}
+  else if(q=/^contador ([+-]\d\/[+-]\d)( a una criatura)?$/.exec(e)){if(q[2])h.obj='una criatura';h.ef.push({t:'contador',id:q[2]?'T':'Y',k:q[1],d:1})}
+  else if((q=/^(\d+) daño(?! a cada)/.exec(e))){h.obj=/a una criatura/.test(e)?'una criatura':/a un jugador/.test(e)?'un jugador':'una criatura o la vida de un jugador';h.ef.push({t:'golpe',n:+q[1]});if(q=/y (\d+)(?: daño)? a ti/.exec(e))h.ef.push({t:'vida',s:'Y',d:-q[1]});if(/y robas 1/.test(e))h.ef.push({t:'robar',n:1})}
+  else if(q=/^robas? (\d+)/.exec(e))h.ef.push({t:'robar',n:+q[1]});
+  else if(q=/^ganas (\d+) vidas/.exec(e))h.ef.push({t:'vida',s:'Y',d:+q[1]});
+  else if(/^busca /.test(e))h.ef.push({t:'mirar',n:'todo'});
+  else if(q=/^(gira|destruye|devuelve|exilia) (una? .*)$/.exec(e)){h.obj=q[2].replace(/( a la mano|, sin regenerar|;.*)$/,'');h.ef.push(q[1]==='gira'?{t:'girar',ids:['T'],id:'T',v:true}:q[1]==='devuelve'?{t:'mover',id:'T',a:'hand'}:q[1]==='exilia'?{t:'mover',id:'T',a:'exile'}:/sin regenerar/.test(e)?{t:'mover',id:'T',a:'grave'}:{t:'destruir',id:'T'})}
+  else if(q=/^(?:vuelve )?del cementerio a la (mesa|mano)/.exec(e))h.ef.push({t:'mover',id:'Y',yo:1,a:q[1]==='mesa'?'field':'hand',tap:/girado/.test(e)});
+  else if(q=/^(Pegasus|Soldier|Squirrel) (\d\/\d)( volador)?$/.exec(e))h.ef.push({t:'ficha',nombre:q[1],pt:q[2],color:q[1]==='Squirrel'?'G':'W',n:1,kw:q[3]?['flying']:[]});
+  return h}
+function habilidades(S,id){
+  var c=S.cards[id],w=c&&donde(S,id);if(!w||c.fd)return [];var d=dat(c),r=[];
+  String(d.x||'').split(/\.\s+(?=[A-Z{])/).forEach(function(t){var h=habilidad(t,w.z);if(h)r.push(h)});
+  if(w.z==='field')auras(S,id).forEach(function(a){var q=/gana "([^"]+)"/i.exec(dat(S.cards[a]).x||''),h=q&&habilidad(q[1].replace(/^g/,'G'),'field');if(h)r.push(h)});
+  return r}
 function act(S,by,a){var e=act0(S,by,a);if(S.fl&&S.fl.length)S.fl=S.fl.filter(function(q){function ok(x){if(/^s[01]$/.test(x))return !!S.seats[+x[1]];var w=S.cards[x]&&donde(S,x);return w&&(w.z==='field'||w.z==='stack'||w.z==='grave')}return ok(q.de)&&ok(q.a)});return e}
 function act0(S,by,a){
   if(!a||typeof a!=='object'||(by!==0&&by!==1)||!S.seats[by])return 'Acción inválida';
@@ -218,7 +254,8 @@ function act0(S,by,a){
   case 'objetivo':if(w.z!=='stack')return 'No está en la pila';c.tg=(a.tg||[]).slice(0,6).map(function(q){return txt(q,40)});anota(S,by,'elige objetivo para '+nom(c)+': '+c.tg.map(function(q){return q==='s0'||q==='s1'?S.seats[+q[1]].name:S.cards[q]?nom(S.cards[q]):q}).join(', '));return '';
   case 'resolver':
     if(w.z!=='stack')return 'No está en la pila';
-    if(c.habil){S.stack.splice(w.i,1);anota(S,null,'Se resuelve: '+c.n);delete S.cards[a.id];return ''}
+    if(c.habil){S.stack.splice(w.i,1);anota(S,null,'Se resuelve: '+c.n);delete S.cards[a.id];
+      (c.ef||[]).forEach(function(e){var q=e.id&&S.cards[e.id]&&donde(S,e.id);if(e.id&&(!q||q.z!=='field'&&!(e.t==='mover'&&q.z==='grave'&&e.yo)))return;act0(S,c.ctl,e)});return ''}
     var d=dat(c),ob=c.tg&&c.tg[0],perm=c.fd||permanente(d),fl=c.de==='grave',ctl=c.ctl,x=c.x;
     anota(S,null,'Se resuelve '+(c.fd?'la criatura boca abajo':c.n));
     if(!perm){mover(S,a.id,fl?'exile':(a.mano?'hand':'grave'));return ''}
@@ -226,7 +263,7 @@ function act0(S,by,a){
     if(!c.fd&&/Aura/.test(d.t)&&ob&&S.cards[ob]&&donde(S,ob)&&donde(S,ob).z==='field'){c.att=ob;
       if(d.n==='Control Magic'||d.n==='Abduction'){if(d.n==='Abduction')S.cards[ob].tap=false;if(donde(S,ob).s!==ctl){anota(S,null,S.seats[ctl].name+' toma el control de '+nom(S.cards[ob]));mover(S,ob,'field',{s:ctl})}}}
     return '';
-  case 'habilidad':var h=nid(S);S.cards[h]={tg:Array.isArray(a.tg)?a.tg.slice(0,6).map(function(q){return txt(q,40)}):undefined,id:h,n:txt(a.x,160)||'Habilidad',o:by,ctl:by,habil:1,src:c?a.id:null,tok:{n:txt(a.x,160),t:'Habilidad',m:0}};S.stack.push(h);anota(S,by,'activa'+(c?' '+nom(c):'')+': '+txt(a.x,160));return '';
+  case 'habilidad':var h=nid(S);S.cards[h]={tg:Array.isArray(a.tg)?a.tg.slice(0,6).map(function(q){return txt(q,40)}):undefined,id:h,n:txt(a.x,160)||'Habilidad',o:by,ctl:by,habil:1,ef:Array.isArray(a.ef)?a.ef.filter(function(e){return e&&EFECTOS.indexOf(e.t)>=0}).slice(0,6):undefined,src:c?a.id:null,tok:{n:txt(a.x,160),t:'Habilidad',m:0}};S.stack.push(h);anota(S,by,'activa'+(c?' '+nom(c):'')+': '+txt(a.x,160));return '';
   case 'girar':ids.forEach(function(x){var q=donde(S,x);if(!q||q.z!=='field')return;var k=S.cards[x];k.tap=a.v==null?!k.tap:!!a.v;
       if(k.tap&&k.n==='City of Brass')vida(S,q.s,-1,'City of Brass')});
     var g=ids.filter(function(x){return S.cards[x].tap}),e=ids.filter(function(x){return !S.cards[x].tap});
@@ -316,6 +353,6 @@ function vista(S,yo){
   V.log=V.log.map(function(l){var q={s:l.s,x:l.x,n:l.n};if(l.t)q.t=1;if(l.d)q.d=1;if(l.p&&l.p.s===yo){q.x=l.p.x;q.p=1}return q});
   return V}
 
-var Mesa={CARTAS:CARTAS,POR:POR,nueva:nueva,act:act,vista:vista,donde:donde,fr:fr,kws:kws,tiene:tiene,dat:dat,es:es,tierra:tierra,criatura:criatura,permanente:permanente,auras:auras,campo:campo,avisos:avisos,pago:pago,manaLibre:manaLibre,simbolos:simbolos,nom:nom,lista:lista,anota:anota,colores:colores,NZ:NZ,mover:mover};
+var Mesa={habilidades:habilidades,CARTAS:CARTAS,POR:POR,nueva:nueva,act:act,vista:vista,donde:donde,fr:fr,kws:kws,tiene:tiene,dat:dat,es:es,tierra:tierra,criatura:criatura,permanente:permanente,auras:auras,campo:campo,avisos:avisos,pago:pago,manaLibre:manaLibre,simbolos:simbolos,nom:nom,lista:lista,anota:anota,colores:colores,NZ:NZ,mover:mover};
 root.Mesa=Mesa;if(typeof module!=='undefined'&&module.exports)module.exports=Mesa;
 })(typeof window!=='undefined'?window:globalThis);
