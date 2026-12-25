@@ -25,8 +25,10 @@ function lista(m){var l=(m.c||[]).map(function(x){return typeof x==='number'?CAR
   for(var b in (m.l||{}))for(var i=0;i<m.l[b];i++)l.push(b);return l}
 function nueva(op){
   var S={v:1,modo:op.modo||'solo',cards:{},stack:[],turn:op.primero==null?azar(2):op.primero,tn:1,fase:'main1',log:[],robo:false,t0:Date.now(),fin:null};
+  if(op.primero==null&&op.mazos.length>1){var d1,d2;do{d1=azar(20)+1;d2=azar(20)+1}while(d1===d2);S.dado=[d1,d2];S.turn=d1>d2?0:1}
   S.primero=S.turn;S.seats=op.mazos.map(function(m,i){return asiento(op.nombres[i],m)});
   op.mazos.forEach(function(m,i){mezclar(lista(m)).forEach(function(n){var id=nid(S);S.cards[id]={id:id,n:n,o:i};S.seats[i].lib.push(id)});robar(S,i,7)});
+  if(S.dado)S.dado.forEach(function(d,i){anota(S,i,'tira un dado de 20: '+d)});
   anota(S,null,'Parte '+S.seats[S.turn].name+'. Quien parte no roba en su primer turno.');
   return S}
 function robar(S,s,n){var P=S.seats[s],r=[];while(n-->0){if(!P.lib.length){anota(S,s,'no tiene cartas para robar');break}var id=P.lib.shift();P.hand.push(id);r.push(id)}return r}
@@ -73,7 +75,7 @@ function fr(S,id){
 function simbolos(coste){return (String(coste||'').match(/\{[^}]+\}/g)||[]).map(function(x){return x.slice(1,-1).toUpperCase()})}
 // Calcula un pago: {e:motivo} si no alcanza; si alcanza, {sobra:maná que queda en la reserva, duele:[[id,daño]]}.
 function calcula(S,s,ids,coste,x){
-  var u=[],gen=0,pips=[],P=S.seats[s],i;
+  var u=[],gen=0,pips=[],fil=[],P=S.seats[s],i;
   for(i=0;i<ids.length;i++){var c=S.cards[ids[i]],d=c&&dat(c);
     if(!c||P.field.indexOf(ids[i])<0)return {e:'no controla '+(c?nom(c):ids[i])};
     if(!d.mn||c.fd)return {e:nom(c)+' no da maná'};
@@ -82,14 +84,19 @@ function calcula(S,s,ids,coste,x){
     if(criatura(c)&&c.sick&&!tiene(S,c.id,'haste'))return {e:nom(c)+' acaba de entrar y no puede girarse'};
     d.mn.forEach(function(q){u.push({c:q,id:c.id})});
     auras(S,c.id).forEach(function(a){if(S.cards[a].n==='Wild Growth')u.push({c:'G'});if(S.cards[a].n==='Fertile Ground')u.push({c:'WUBRG'})});
-    if(d.mc)gen+=d.mc}
+    if(d.mc)fil.push(c.id)}
   (P.pool||'').split('').forEach(function(q){u.push({c:q,r:1})});
   simbolos(coste).forEach(function(q){if(q==='X')gen+=+x||0;else if(/^\d+$/.test(q))gen+=+q;else if('WUBRG'.indexOf(q)>=0)pips.push(q);else gen++});
-  if(u.length<gen+pips.length)return {e:'paga '+u.length+' de maná y el coste es '+(gen+pips.length)};
+  if(u.length-fil.length<gen+pips.length)return {e:'paga '+(u.length-fil.length)+' de maná y el coste es '+(gen+pips.length)};
   function pena(z,k){return z.id&&dolor(dat(S.cards[z.id]),k)?2:z.r?0:1}
+  // Skycloud Expanse y similares: su {1} se paga con maná de otra fuente ya disponible, nunca con el propio.
+  function filtra(l,ya){if(!l.length)return enc(0);
+    return l.some(function(f){var visto={},resto=l.filter(function(q){return q!==f});
+      return u.filter(function(z){var k=z.c+(z.r?'r':'')+(fil.indexOf(z.id)>=0?z.id:'');if(z.u||z.id===f||fil.indexOf(z.id)>=0&&ya.indexOf(z.id)<0||visto[k])return false;return visto[k]=1}).sort(function(a,b){return pena(a,a.c[0])-pena(b,b.c[0])||a.c.length-b.c.length}).some(function(z){
+        z.u=z.c.indexOf('C')>=0?'C':z.c[0];if(filtra(resto,ya.concat(f)))return true;z.u=null;return false})})}
   function enc(k){if(k===pips.length)return true;
     return u.filter(function(z){return !z.u&&z.c.indexOf(pips[k])>=0}).sort(function(a,b){return pena(a,pips[k])-pena(b,pips[k])||a.c.length-b.c.length}).some(function(z){z.u=pips[k];if(enc(k+1))return true;z.u=null;return false})}
-  if(!enc(0))return {e:'faltan colores para '+coste};
+  if(!filtra(fil,[]))return {e:'faltan colores para '+coste};
   u.filter(function(z){return !z.u}).sort(function(a,b){return (b.r||0)-(a.r||0)}).slice(0,gen).forEach(function(z){z.u=z.c.indexOf('C')>=0?'C':z.c[0]});
   return {sobra:u.filter(function(z){return !z.u}).map(function(z){return z.c.indexOf('C')>=0?'C':z.c[0]}).join(''),duele:u.filter(function(z){return z.id&&z.u&&dolor(dat(S.cards[z.id]),z.u)}).map(function(z){return z.id})}}
 function pago(S,s,ids,coste,x){return calcula(S,s,ids,coste,x).e||''}
@@ -254,6 +261,7 @@ function act0(S,by,a){
     P.pool=cal.sobra;if(ids.length)anota(S,by,'gira '+nn.join(', '));else if(hab)anota(S,by,'paga '+a.coste+' con su reserva');
     cal.duele.forEach(function(x){vida(S,by,-1,S.cards[x].n)});ids.forEach(function(x){S.cards[x].tap=true;alGirar(S,by,x)});return '';
   case 'girar_mana':if(w.z!=='field'||w.s!==by||c.tap||c.fd||!dat(c).mn)return 'Esa carta no puede dar maná ahora';if(criatura(c)&&c.sick&&!tiene(S,a.id,'haste'))return nom(c)+' acaba de entrar';
+    if(dat(c).mc){if(!P.pool)return nom(c)+' cuesta {1}: gira antes otra tierra';P.pool=P.pool.indexOf('C')>=0?P.pool.replace('C',''):P.pool.slice(0,-1)}
     var dm=dat(c).mn,col=dm.map(function(q){return q.indexOf(a.k)>=0?a.k:q[0]}).join('');auras(S,a.id).forEach(function(q){if(S.cards[q].n==='Wild Growth')col+='G';if(S.cards[q].n==='Fertile Ground')col+=a.k||'G'});
     c.tap=true;P.pool=(P.pool||'')+col;anota(S,by,'gira '+c.n+' por '+col);if(dolor(dat(c),col[0]))vida(S,by,-1,c.n);alGirar(S,by,a.id);return '';
   case 'pool':var k0=txt(a.k,1);if('WUBRGC'.indexOf(k0)<0||!k0)return 'Color inválido';if(num(a.d,-1,1)>0)P.pool=((P.pool||'')+k0).slice(0,40);else P.pool=(P.pool||'').replace(k0,'');return '';
@@ -283,7 +291,7 @@ function act0(S,by,a){
     ids.forEach(function(x){if(P.hand.indexOf(x)>=0)mover(S,x,'lib',{pos:'bottom'})});P.listo=true;anota(S,by,'se queda con '+P.hand.length+' cartas');return '';
   case 'decir':if(txt(a.x,600)){anota(S,by,txt(a.x,600));S.log[S.log.length-1].d=1}return '';
   case 'moneda':anota(S,by,'lanza una moneda: '+(azar(2)?'cara':'sello'));return '';
-  case 'dado':anota(S,by,'tira un dado de 6: '+(azar(6)+1));return '';
+  case 'dado':var ca=num(a.n||6,2,100);anota(S,by,'tira un dado de '+ca+': '+(azar(ca)+1));return '';
   case 'terminar':S.fin={g:a.g===0||a.g===1?a.g:null,t:Date.now()};anota(S,null,S.fin.g==null?'Partida terminada':'Gana '+S.seats[S.fin.g].name);return '';
   }
   return 'Acción desconocida: '+txt(a.t,30)}

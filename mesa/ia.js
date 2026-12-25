@@ -40,9 +40,10 @@ function estado(S){
   o.push('RIVAL ('+R.name+'): '+R.life+' de vida, '+R.handN+' cartas en mano, biblioteca '+R.libN+', maná sin girar '+M.manaLibre(V,EL)+'.');
   if(R.rev)z('Mano del rival (te la está mostrando)',R.hand);z('Mesa del rival',R.field);z('Cementerio del rival',R.grave);if(R.exile.length)z('Exilio del rival',R.exile);
   z('Pila (la última es la de arriba)',V.stack);
+  V.stack.forEach(function(x){var e=ia(S).ef[x];if(e&&e.length)o.push('Al resolverse ['+x+'] '+V.cards[x].n+', la mesa hará sola estos efectos tuyos: '+JSON.stringify(e).slice(0,400))});
   if((V.fl||[]).length)o.push('Flechas en la mesa (objetivos señalados): '+V.fl.map(function(f){function q(x){return x==='s1'?'tú':x==='s0'?'el rival':V.cards[x]?'['+x+'] '+V.cards[x].n:x}return (f.s===YO?'tú':'el rival')+' apunta con '+q(f.de)+' a '+q(f.a)}).join('; '));
   o.push('','CARTAS A LA VISTA (nombre | coste | tipo | F/R | habilidades | resumen; el resumen es corto: si recuerdas el texto exacto de la carta, manda ese, salvo las reglas de la casa):');
-  Object.keys(g).sort().forEach(function(n){var d=M.POR[n];if(!d||d.bas)return;o.push('- '+[n,d.c||'-',d.t,d.pt||'',(d.kw||[]).map(function(k){return /^pro/.test(k)?'protección de '+{W:'blanco',U:'azul',B:'negro',R:'rojo',G:'verde',C:'criaturas'}[k[3]]:k}).join(', '),d.x||(d.mn?'da maná '+d.mn.join(' + '):'')].join(' | ')+(d.et?' Entra girada.':''))});
+  Object.keys(g).sort().forEach(function(n){var d=M.POR[n];if(!d||d.bas)return;o.push('- '+[n,d.c||'-',d.t,d.pt||'',(d.kw||[]).map(function(k){return /^pro/.test(k)?'protección de '+{W:'blanco',U:'azul',B:'negro',R:'rojo',G:'verde',C:'criaturas'}[k[3]]:k}).join(', '),d.x||(d.mn?(d.mc?'{'+d.mc+'}, girar: ':'')+'da maná '+d.mn.join(' + ')+(d.mc?' (ese {1} se paga con otra fuente, no con ella misma)':''):'')].join(' | ')+(d.et?' Entra girada.':''))});
   o.push('','ÚLTIMOS HECHOS:');V.log.slice(-28).forEach(function(l){o.push((l.s==null?'':(l.s===YO?'Tú: ':'Rival: '))+(l.d?'"'+l.x+'"':l.x))});
   return o.join('\n')}
 
@@ -71,7 +72,9 @@ var REGLAS=[
 '- Recién llegadas no atacan ni usan habilidades con girar, salvo haste. Criaturas y sorceries, solo en tu turno.',
 '- Contrarrestar: lanza tu hechizo con efecto {"t":"mover","id":<el de la pila>,"a":"cementerio"}. Si el rival puede pagar, usa primero pregunta.',
 '- Si terminas con más de 7 cartas, descarta antes de fin_turno. Al final de tu turno resuelve los "al final del turno" (Thran Quarry, Ball Lightning).',
-'- No le reveles al rival tu mano ni tu plan. En "decir" y "pregunta" habla en español neutro de Chile, breve y natural, sin muletillas ni modismos: nunca "po", "cachai", "weón" ni parecidos; di "daño directo", "madness" y "mill", y deja en inglés los nombres de las cartas.'
+'- Los efectos que mandaste los hace la mesa sola cuando el rival acepta, también los descartes al azar. No le pidas que los haga a mano ni le dictes números o cartas: si pregunta cómo hacerlo, dile que basta con "OK, que se resuelva".',
+'- Si el rival propone mejoras para la mesa, contéstale que quedan en el registro de la partida y sigue jugando.',
+'- No le reveles al rival tu mano ni tu plan. En "decir" y "pregunta" habla en español de Chile, breve, en tono neutro y directo, sin muletillas, modismos ni relleno: nunca "po", "dale", "nomás", "sigue tú no más", "jaja", "pa\'", "harto", "cachai" ni parecidos. No comentes cada jugada: usa decir solo si el rival te habló o si hace falta aclarar algo, en una frase; di "daño directo", "madness" y "mill", y deja en inglés los nombres de las cartas.'
 ].join('\n');
 var MOTIVO={
  turno:'Es tu turno. Juégalo.',
