@@ -75,7 +75,7 @@ function prep(){
     h+='<label class="opc"><input type="radio" name="su" value="mesa" '+(P.suyo==='mesa'?'checked':'')+(mesa.length?'':' disabled')+'>Sorpresa, de la misma mesa de tu draft'+(mesa.length?' ('+mesa.length+' bots)':' (este mazo no trae draft)')+'</label><label class="opc"><input type="radio" name="su" value="azar" '+(P.suyo==='azar'?'checked':'')+'>Sorpresa, de cualquier draft</label><label class="opc"><input type="radio" name="su" value="elige" '+(P.suyo==='elige'?'checked':'')+'>Elegir yo</label>';
     if(P.suyo==='elige'){var ori=mesa.length?mesa:bots().slice(0,120);h+='<div class="lista">'+ori.map(function(m){return '<button data-su="'+bots().indexOf(m)+'" class="'+(P.suM===m?'on':'')+'"><span>'+esc(m.n)+'</span><small>bot '+esc(m.b)+'</small></button>'}).join('')+'</div>'}
     h+='<label for="modelo">Cuánto piensa Claude</label><select id="modelo"><option value="default">Normal</option><option value="complex">Más profundo, más lento y gasta más de tu plan</option></select>'+
-      '<label for="atento">Cuándo revisa si te responde</label><select id="atento"><option value="todo">Con instantáneos y habilidades</option><option value="inst">Solo con instantáneos</option><option value="nunca">Solo si le escribo</option></select>'+
+      '<label for="atento">Cuándo puede responderte</label><select id="atento"><option value="todo">Se detiene siempre, tenga o no respuesta</option><option value="nunca">Solo si le escribo (más rápido)</option></select>'+
       '<p class="nota">Claude ve su mano y lo que está a la vista. Tu mano y el orden de los mazos no se le envían. Cada jugada suya usa tu plan de Claude.</p>'}
   else if(am){h+='<label for="alias">Tu nombre</label><input id="alias" maxlength="20" value="'+esc(P.alias||lee('cubonoventas-mesa-alias')||'')+'"><label for="cod">Código de la mesa (déjalo vacío para crear una)</label><input id="cod" maxlength="5" autocapitalize="characters" value="'+esc(P.cod)+'"><p class="nota">No hacen falta cuentas. Quien crea la mesa le pasa el enlace a la otra persona y deja su pestaña abierta.</p>'}
   else h+='<p>Robas, juegas tierras y haces tu curva sin nadie al frente. Sirve para ver manos iniciales y cómo se comporta la base de maná.</p>';
@@ -123,8 +123,8 @@ function trasRespuesta(){if(!S)return;if(U.finTurno){U.finTurno=false;return pas
 var relojDb=0;
 function respalda(s){if(!db||!s||s.modo==='amigo')return;if(!s.pid)s.pid='curso'+Date.now();
   var reg=s.log.map(function(l){return 'T'+l.n+' '+(l.s==null?'':s.seats[l.s].name+(l.d?' dice: ':' '))+l.x}).join('\n');
-  db.collection('partidas').doc(s.pid).set({fecha:new Date().toISOString(),estado:'en curso',mio:s.seats[0].mazo,claude:s.secreto||'',modo:s.modo,turnos:s.tn,registro:reg.slice(-150000),plan:s.ia&&s.ia.plan?s.ia.plan.map(function(q){return 'T'+q.n+': '+q.x}).join('\n').slice(-40000):''}).catch(function(){})}
-function guarda(){if(red&&!red.anf)return;if(!S)return;if(db&&!relojDb)relojDb=setTimeout(function(){relojDb=0;if(S){respalda(S);pone(K,{S:S,cod:red&&red.cod})}},8000);pone(K,{S:S,cod:red&&red.cod});if(red)red.manda({t:'vista',V:M.vista(S,1)})}
+  db.collection('partidas').doc(s.pid).set({fecha:new Date().toISOString(),estado:s.fin?'terminada':'en curso',gana:s.fin&&s.fin.g!=null?s.seats[s.fin.g].name:'',serie:s.serie?'partida '+s.serie.n+', '+s.serie.g.join(' a '):'',mio:s.seats[0].mazo,claude:s.secreto||'',modo:s.modo,turnos:s.tn,registro:reg.slice(-150000),plan:s.ia&&s.ia.plan?s.ia.plan.map(function(q){return 'T'+q.n+': '+q.x}).join('\n').slice(-40000):''}).catch(function(){})}
+function guarda(){if(red&&!red.anf)return;if(!S)return;if(S.fin&&db&&!S.gua){S.gua=1;respalda(S)}if(db&&!relojDb)relojDb=setTimeout(function(){relojDb=0;if(S){respalda(S);pone(K,{S:S,cod:red&&red.cod})}},8000);pone(K,{S:S,cod:red&&red.cod});if(red)red.manda({t:'vista',V:M.vista(S,1)})}
 function haz(a,callado){
   if(red&&!red.anf){red.manda({t:'act',a:a})||toast('Sin conexión con la mesa');return ''}
   if(rival&&rival.ocupado()&&a.t!=='decir'){toast('Espera a que Claude termine, o detenlo.');return 'ocupado'}
@@ -153,16 +153,16 @@ function lanza(id,op){
     if(!op.nopaga&&coste){var p=sugiere(id,coste,op.x);if(p&&(p.length||V.seats[yo].pool)){if(haz({t:'pagar',ids:p,coste:coste,x:op.x}))return}else if(!p)toast('No alcanza el maná sin girar: págalo a mano o corrige.')}
     if(haz({t:'mover',id:id,a:'stack',fd:!!op.fd,x:op.x,tg:tg}))return;
     if(red&&!red.anf||red)return;
-    if(rival&&rival.puede('hechizo'))rival.responde('responder');else trasRespuesta()}
+    if(!(rival&&rival.consulta('responder','hechizo')))trasRespuesta()}
   if(d.tg&&!op.fd)apunta('Elige objetivo para '+d.n,function(q){va(q?[q]:null)},{sin:true});else va(null)}
 function pasa(){
   var en=M.avisos(V,yo,'en');if(en.length&&!U.okFin){U.okFin=true;if(V.fase!=='end')haz({t:'fase',f:'end'});return dialogo('Al final del turno: '+en.join(', '),[['Ya está resuelto, pasar el turno',function(){U.okFin=true;pasa()}],['Volver a la mesa',function(){U.okFin=false}]])}
   U.okFin=false;if(V.seats[yo].handN>7&&!U.ok7)return dialogo('Tienes '+V.seats[yo].handN+' cartas: descarta hasta 7',[['Volver a la mesa',function(){}],['Pasar igual',function(){U.ok7=true;pasa()}]]);U.ok7=false;U.atq=null;
   if(haz({t:'pasar'}))return;if(rival&&S.turn===1)rival.turno()}
-function finDeTurno(){if(rival&&rival.puede('final')){U.finTurno=true;if(V.fase!=='end'&&haz({t:'fase',f:'end'}))return;rival.responde('final')}else pasa()}
+function finDeTurno(){if(rival&&!(S.op&&S.op.atento==='nunca')){if(V.fase!=='end'&&haz({t:'fase',f:'end'}))return;U.finTurno=true;if(!rival.consulta('final','final')){U.finTurno=false;pasa()}}else pasa()}
 function dialogo(tit,ops){var d=$('#dlg');d.innerHTML='<div class="hoja" style="width:min(460px,100%)"><h2>'+esc(tit)+'</h2><div class="fila">'+ops.map(function(o,i){return '<button data-o="'+i+'" class="'+(i?'':'pri')+'">'+esc(o[0])+'</button>'}).join('')+'</div></div>';d.hidden=false;d.ops=ops}
 function habla(x){
-  if(!x.trim())return;if(rival&&rival.ocupado())return toast('Claude está pensando; espera un momento.');
+  if(!x.trim())return;if(/(^|\s)me rindo\b/i.test(x)&&!V.fin){haz({t:'decir',x:x});return rendir()}U.fondo=true;if(rival&&rival.ocupado())return toast('Claude está pensando; espera un momento.');
   var w=rival&&S.ia&&S.ia.wait;if(w&&w.t==='pregunta'){rival.ok(x);return}
   haz({t:'decir',x:x});if(rival&&!S.fin)rival.responde('pedido')}
 
@@ -192,7 +192,7 @@ var FASE={untap:'Enderezar',upkeep:'Mantención: resuelve lo pendiente antes de 
 var ETAPAS=[['untap','Enderezar'],['upkeep','Mantención'],['draw','Robar'],['main1','Principal 1'],['atacar','Atacantes'],['bloquear','Bloqueos'],['dano','Daño'],['main2','Principal 2'],['end','Final']];
 function etapa(){if(U.atq)return 'atacar';if(V.fase!=='combat')return V.fase;return !V.atq?'atacar':V.blqOk?'dano':'bloquear'}
 function etapas(){var y=etapa(),mio=V.turn===yo&&!V.fin&&V.seats.every(function(q){return q.listo}),h=ETAPAS.filter(function(e){return V.seats[1]||['atacar','bloquear','dano'].indexOf(e[0])<0});
-  return '<nav class="etapas" aria-label="Etapas del turno"><b>Turno '+V.tn+'</b><span class="de">'+esc(V.seats[V.turn].name)+'</span>'+h.map(function(e){return '<button data-e="'+e[0]+'" '+(e[0]===y?'class="on" aria-current="step"':'')+(mio?'':' disabled')+'>'+e[1]+'</button>'}).join('')+'</nav>'}
+  return '<nav class="etapas" aria-label="Etapas del turno">'+(V.serie?'<span class="serie" title="Mejor de tres"><small>Partida '+V.serie.n+'</small>'+V.serie.g[yo]+' – '+V.serie.g[1-yo]+'<small>tú – '+esc(V.seats[1-yo].name)+'</small></span>':'')+'<b>Turno '+V.tn+'</b><span class="de">'+esc(V.seats[V.turn].name)+'</span>'+h.map(function(e){return '<button data-e="'+e[0]+'" '+(e[0]===y?'class="on" aria-current="step"':'')+(mio?'':' disabled')+'>'+e[1]+'</button>'}).join('')+(V.seats[1]&&!V.fin?'<button data-b="rendir" class="rendir">Rendirse</button>':'')+'</nav>'}
 function vaEtapa(e){if(V.turn!==yo||e===etapa())return;if(V.stack.length)return toast('Queda algo en la pila');
   if(e==='untap')return haz({t:'enderezar_todo'});
   if(e==='atacar'||e==='bloquear'){if(V.atq)return;if(e==='bloquear')return toast('Primero elige atacantes');if(V.fase!=='main1'&&V.fase!=='combat'&&haz({t:'fase',f:'main1'}))return;U.atq=[];return pinta()}
@@ -211,11 +211,15 @@ function medio(){
   if(U.apunta){t=U.apunta.x;s='Toca una carta'+(V.seats[1]?' o la vida de un jugador':'');if(U.apunta.op.sin)B('sinobj','Sin objetivo');B('noapunta','Cancelar')}
   else if(!Y.listo){t='Tu mano inicial';s=(V.dado?'Dado: '+(V.dado[yo])+' tú, '+V.dado[1-yo]+' '+V.seats[1-yo].name+'. '+(V.turn===yo?'Partes tú. ':'Parte '+V.seats[V.turn].name+'. '):'')+(Y.mull?'Toca '+Y.mull+' carta(s) para dejar al fondo y quédate con el resto':'¿Te quedas con estas 7?');B('keep','Me quedo',1);if(Y.mull<4)B('mull','Mulligan')}
   else if(V.seats[1]&&!V.seats[1].listo){t='Esperando que '+V.seats[1-yo].name+' elija su mano'}
-  else if(V.fin){t='Partida terminada'+(V.fin.g!=null?': gana '+V.seats[V.fin.g].name:'');if(V.modo==='claude')s='Claude jugó '+(S.secreto||'');if(db&&!U.guardada)B('guardar','Guardar el registro',1);B('copiar','Copiar registro');B('nueva','Otra partida')}
+  else if(V.fin){var gx=V.fin.g,li=serieLista();t=gx==null?'Partida terminada':li?(gx===yo?'Ganaste la serie ':V.seats[gx].name+' gana la serie ')+Math.max(V.serie.g[0],V.serie.g[1])+' a '+Math.min(V.serie.g[0],V.serie.g[1]):gx===yo?'Ganaste esta partida':'Gana '+V.seats[gx].name;
+    s=li?(V.modo==='claude'?'Claude jugó '+(S.secreto||''):''):V.serie?'Van '+marcador()+(gx==null?'':'. En la siguiente '+(gx===yo?'parte '+V.seats[1-yo].name:'partes tú')):'';
+    B('sig',!V.serie?'Repartir de nuevo':li?'Otra serie, mismos mazos':'Siguiente partida',1);B('copiar','Copiar registro');B('nueva','Otros mazos')}
+  else if(!U.sigo&&muertos().some(Boolean)){var mu=muertos();t=mu[0]&&mu[1]?'Los dos perdieron':(mu[yo]?'Perdiste':V.seats[1-yo].name+' perdió')+' esta partida';s=V.seats[mu[yo]?yo:1-yo].sinmazo?'No quedan cartas para robar':'Sin vida';B('cierra','Terminar la partida',1);B('sigo','Seguir jugando')}
   else if(rival&&rival.ocupado()){t='Claude está pensando…';s='Suele tardar entre 10 y 60 segundos';B('corta','Detener')}
-  else if(w){
+  else if(w&&(w.t==='error'||!(top&&ct.ctl===yo&&w.id!==top))){
     if(w.t==='pila'){var hace=haran(w.id);var c=V.cards[w.id];t=c?(c.habil?c.n:'Claude lanza '+c.n+(c.x?' con X='+c.x:'')):'';s=c&&c.tg?'Objetivo: '+c.tg.map(function(q){return q==='s0'?'tú':q==='s1'?'Claude':V.cards[q]?V.cards[q].n:q}).join(', '):'Si respondes, hazlo antes de aceptar';if(hace)s+='. Al aceptar, la mesa hace sola: '+hace;B('ok','OK, que se resuelva',1);B('contra','Lo contrarresté')}
     if(w.t==='bloqueos'){t='Claude te ataca';s='Toca una criatura tuya y luego al atacante que bloquea';B('ok','Bloqueos listos',1)}
+    if(w.t==='fin'){t='Claude quiere terminar su turno';s='Si vas a responder con un instantáneo o una habilidad, juégalo antes de aceptar';B('ok','Aceptar y pasar',1)}
     if(w.t==='combate'){t='Combate con Claude';s='Última oportunidad antes del daño';B('ok','Aplicar el daño',1)}
     if(w.t==='pregunta'){t='Claude pregunta: '+w.x;s='Haz lo que corresponda en la mesa, o contéstale por escrito';B('ok','Listo',1)}
     if(w.t==='ver_mano'){t='Claude pide ver tu mano';B('ok','Mostrarla',1);B('nover','No corresponde')}
@@ -225,6 +229,7 @@ function medio(){
   else if(V.atq){t=mio?'Tu ataque':'Te atacan';if(!mio&&!V.blqOk){s='Toca una criatura tuya y luego al atacante que bloquea';B('blqok','Bloqueos listos',1)}
     else{s=V.modo==='amigo'&&!V.blqOk?'Esperando los bloqueos':'Trucos primero, daño después';B('dano','Aplicar el daño',1);B('nodano','Terminar sin daño')}}
   else if(top){t='En la pila: '+(ct.fd&&ct.n==='Boca abajo'?'criatura boca abajo':ct.n)+(ct.x?' con X='+ct.x:'');s=(ct.ctl===yo?'Resuelve su efecto en la mesa y después márcalo como resuelto':'La lanzó '+V.seats[ct.ctl].name)+(ct.tg?'. Objetivo: '+ct.tg.map(function(q){return /^s[01]$/.test(q)?V.seats[+q[1]].name:V.cards[q]?V.cards[q].n:q}).join(', '):'');B('resolver','Resuelto',1)}
+  else if(V.pide!=null){if(V.pide===yo){t='Esperando que '+V.seats[1-yo].name+' acepte';s='Pediste terminar tu turno';B('sigoturno','Seguir mi turno')}else{t=V.seats[V.pide].name+' quiere terminar su turno';s='Si vas a responder, juégalo antes de aceptar';B('acepta','Aceptar y pasar',1)}}
   else{t='Turno '+V.tn+(V.seats[1]?', '+(mio?'te toca a ti':'juega '+V.seats[1-yo].name):'');s=FASE[V.fase]||'';if(mio&&V.porRobar){B('aRobar','Robar y seguir',1)}else if(mio){if(V.seats[1]&&V.fase==='main1')B('modoatq','Atacar');B('pasar',V.seats[1]?'Terminar turno':'Turno siguiente',1);B('robar','Robar')}}
   if(!U.apunta&&Y.look)B('finmirar',Y.look==='todo'?'Terminé de buscar (baraja)':'Terminé de mirar',1);
   if(Y.listo&&!V.fin&&Y.handN)b.push('<button data-b="alazar" class="solo-grande">Descartar al azar</button>');if(!V.fin)b.push('<button data-b="dado" class="solo-grande">Dado</button>');B('ficha','Ficha');B('mas','Más');b.push('<button data-b="lado" class="solo-chico">Registro</button>');
@@ -232,17 +237,21 @@ function medio(){
 function pinta(){
   if(red&&!red.anf){if(!V)return espera()}else{if(!S)return red?espera():prep();V=M.vista(S,0)}
   U.sel=U.sel.filter(function(x){return V.cards[x]});if(U.bloq&&!V.cards[U.bloq])U.bloq=null;
-  var r=$('.reg'),abajo=!r||r.scrollTop+r.clientHeight>r.scrollHeight-40,tx=$('#dice')?$('#dice').value:'',foco=document.activeElement&&document.activeElement.id==='dice',ot=1-yo,dos=!!V.seats[1],ms=$('.mano')?$('.mano').scrollLeft:0;
+  var r,tx=$('#dice')?$('#dice').value:'',foco=document.activeElement&&document.activeElement.id==='dice',ot=1-yo,dos=!!V.seats[1],ms=$('.mano')?$('.mano').scrollLeft:0;
   document.body.className=U.apunta?'apunta':'';
   app.innerHTML='<div class="mesa'+(U.apunta?' obj':'')+'">'+etapas()+'<div class="pano">'+(dos?'<div class="mitad'+turno(ot)+'">'+columna(ot)+campo(ot)+'</div>':'')+medio()+'<div class="mitad'+turno(yo)+'">'+columna(yo)+campo(yo)+'</div>'+'<div class="mano'+turno(yo)+'" data-drop="hand">'+(V.seats[yo].look?'':V.seats[yo].hand.map(function(x){return carta(x)}).join(''))+(V.seats[yo].look?V.seats[yo].lib.map(function(x){return carta(x)}).join(''):'')+'</div></div>'+
    '<aside class="lado'+(U.lado?' ab':'')+'"><div class="zoom"></div><div class="reg" aria-live="polite">'+V.log.slice(-220).map(function(l){return '<div class="'+(l.t?'tt':l.d?'di':l.p?'pr':'')+'">'+(l.s==null?'':'<b>'+esc(V.seats[l.s]?V.seats[l.s].name:'')+'</b> ')+esc(l.x)+'</div>'}).join('')+'</div>'+
    '<form class="hablar"><input id="dice" maxlength="400" placeholder="'+(V.modo==='claude'?'Dile algo a Claude':'Escribe')+'" aria-label="Mensaje"><button>Enviar</button></form><div class="fila"><button data-b="deshacer">Deshacer</button>'+(red?'<span>'+esc(redTxt==='ok'?'Mesa '+red.cod:redTxt)+'</span>':'')+'<button data-b="lado" class="solo-chico">Cerrar</button></div></aside></div>';
-  medidas();flechas();$('#dice').value=tx;if(foco)$('#dice').focus();r=$('.reg');if(abajo)r.scrollTop=r.scrollHeight;$('.mano').scrollLeft=ms;zoom(U.zoom)}
+  medidas();flechas();$('#dice').value=tx;if(foco)$('#dice').focus();$('.mano').scrollLeft=ms;zoom(U.zoom);alFondo()}
+// El chat queda en lo más reciente, salvo que la persona haya subido a leer.
+function alFondo(){var r=$('.reg');if(r)r.scrollTop=U.fondo===false?U.alto||0:r.scrollHeight}
+function miraFondo(e){var r=e.target.closest&&e.target.closest('.reg');if(r)setTimeout(function(){U.fondo=r.scrollTop+r.clientHeight>r.scrollHeight-30;U.alto=r.scrollTop},120)}
+['wheel','touchend','pointerup','keyup'].forEach(function(k){document.addEventListener(k,miraFondo,{passive:true})});
 function medidas(){var h=innerHeight,w=innerWidth,dos=V&&V.seats[1],m=document.documentElement;
   var cwm=w<820?84:Math.max(80,Math.min(124,h*.115)),libre=h-cwm*1.4-105,cw=Math.max(50,Math.min(104,libre/(dos?4.3:2.4)/1.4));if(w<820)cw=Math.min(cw,h<900?56:66);
   m.style.setProperty('--cw',Math.round(cw)+'px');m.style.setProperty('--cwm',Math.round(cwm)+'px')}
 function zoom(id){var z=$('.zoom');if(!z)return;var c=id&&V.cards[id];if(!c){if(!z.innerHTML)z.innerHTML='<p>Pasa el cursor sobre una carta para verla. Clic: girar o jugar. Clic derecho: opciones. Arrastrar con clic derecho: flecha hacia el objetivo. Clic en el mazo: robar, barajar, mirar.</p>';return}
-  U.zoom=id;var oc=c.n==='Boca abajo';z.innerHTML=carta(id)+(oc||c.tok?'':'<p><a href="'+esc(cruza(c.copia||c.n))+'" target="_blank" rel="noopener">Texto oficial de '+esc(c.copia||c.n)+'</a></p>');var q=$('.ca',z);q.removeAttribute('data-id');q.removeAttribute('tabindex');q.removeAttribute('role');$('.pun',q).remove()}
+  U.zoom=id;var oc=c.n==='Boca abajo';z.innerHTML=carta(id)+(oc||c.tok?'':'<p><a href="'+esc(cruza(c.copia||c.n))+'" target="_blank" rel="noopener">Texto oficial de '+esc(c.copia||c.n)+'</a></p>');var q=$('.ca',z);q.removeAttribute('data-id');q.removeAttribute('tabindex');q.removeAttribute('role');$('.pun',q).remove();alFondo()}
 function espera(){app.innerHTML='<main class="prep"><h1>Mesa '+esc(red.cod)+'</h1><p class="bajada">'+esc(redTxt==='ok'?'Conectados. Repartiendo…':redTxt||'Conectando…')+'</p>'+(red.anf?'<section class="caja"><h2>Invita a la otra persona</h2><p>Mándale este enlace y deja esta pestaña abierta.</p><input id="enl" readonly value="'+esc(location.href.split('#')[0]+'#mesa='+red.cod)+'"><div class="fila fin"><button class="pri" data-p="enlace">Copiar enlace</button><button data-p="salir">Salir</button></div></section>':'<p><button data-p="salir">Salir</button></p>')+'</main>'}
 function verZona(z,s){
   var Q=V.seats[s],n={grave:'Cementerio',exile:'Exilio',hand:'Mano',lib:'Biblioteca'}[z];
@@ -271,7 +280,7 @@ function activa(id,h){
     var ef=h.ef.filter(function(e){return t||e.t!=='golpe'&&e.id!=='T'}).map(function(e){e=rep(e,t);if(e.k==='pro')e.k='pro'+col;return e});
     if(h.mana){haz({t:'mana',x:h.mana});if(h.sac)haz({t:'mover',id:id,a:'grave'});return}
     if(haz({t:'habilidad',id:id,x:h.x+(x!=null?' (X='+x+')':''),tg:t?[t]:undefined,ef:ef}))return;if(h.sac)haz({t:'mover',id:id,a:'grave'});
-    if(h.falta.length)toast('Falta pagar a mano: '+h.falta.join(', '));if(red)return;if(rival&&rival.puede('hechizo'))rival.responde('responder');else trasRespuesta()}
+    if(h.falta.length)toast('Falta pagar a mano: '+h.falta.join(', '));if(red)return;if(!(rival&&rival.consulta('responder','hechizo')))trasRespuesta()}
   function obj(x){if(!h.obj)return fin(null,null,x);
     apunta('Elige '+h.obj,function(t){if(!t)return fin(null,null,x);var jug=/^s[01]$/.test(t);if(jug&&!/jugador/.test(h.obj)||!jug&&(h.obj==='un jugador'||M.donde(V,t).z!=='field')){toast('Ese objetivo no sirve');return setTimeout(function(){obj(x)},0)}
       if(h.color)return setTimeout(function(){dialogo('¿Protección de qué color?',[['Blanco','W'],['Azul','U'],['Negro','B'],['Rojo','R'],['Verde','G']].map(function(q){return [q[0],function(){fin(t,q[1],x)}]}))},0);
@@ -300,7 +309,7 @@ function opciones(id){
   else if(w.z==='stack'){f('Resuelto',{t:'resolver'});mz('Contrarrestar (al cementerio)','grave');mz('Devolver a la mano','hand');mz('Sobre la biblioteca','lib',{pos:0});mz('Exiliar','exile');f('Resuelto, vuelve a la mano (buyback)',{t:'resolver',mano:true})}
   else{
     if(mio&&c.n==='Wall of Roots'&&!c.fd)f('Contador -0/-1: agregar {G}',{t:'raices'});
-    f(c.tap?'Enderezar':'Girar',{t:'girar',ids:[id]});o.push(['Poner contador…',function(){contadores(id)}]);if(mio)o.push(['Otra habilidad…',function(){pideTxt('¿Qué hace?','',function(v){if(haz({t:'habilidad',id:id,x:v}))return;if(rival&&rival.puede('hechizo'))rival.responde('responder')})}]);
+    f(c.tap?'Enderezar':'Girar',{t:'girar',ids:[id]});o.push(['Poner contador…',function(){contadores(id)}]);if(mio)o.push(['Otra habilidad…',function(){pideTxt('¿Qué hace?','',function(v){if(haz({t:'habilidad',id:id,x:v}))return;if(rival)rival.consulta('responder','hechizo')})}]);
     if(c.fd||d.mo)f(c.fd?'Dar vuelta'+(d.mo?' ('+d.mo+')':''):'Poner boca abajo',{t:'voltear'});
     f('Destruir (respeta regeneración)',{t:'destruir'});mz('Al cementerio o sacrificar','grave');mz('Exiliar','exile');mz('A la mano de su dueño','hand');mz('Sobre la biblioteca','lib',{pos:0});
     if(M.criatura(c)||c.pt){o.push(['Hacerle X de daño',function(){pideTxt('¿Cuánto daño?','2',function(v){haz({t:'dano',id:id,d:v})})}]);o.push(['+X/+X hasta fin de turno',function(){pideTxt('Fuerza/resistencia','+2/+2',function(v){var q=v.split('/');haz({t:'mod',id:id,p:q[0],r:q[1]==null?q[0]:q[1]})})}]);f('Preparar regeneración',{t:'regenerar'})}
@@ -311,11 +320,17 @@ Object.keys(c.cnt||{}).forEach(function(k){f('Quitar contador '+k,{t:'contador',
   return o}
 function mas(el){var o=[['Enderezar todo lo mío',function(){haz({t:'enderezar_todo'})}],['Tirar un dado o una moneda',function(){dado(null)}],['Agregar maná a mi reserva',function(){pideTxt('Maná (por ejemplo BBB)','',function(v){haz({t:'mana',x:v})})}],['Turno extra para mí',function(){haz({t:'turno_extra',s:yo})}]];
   if(V.modo==='claude'){if(rival)o.push(['Preguntarle si responde',function(){rival.responde('responder')}]);if(S.turn===1)o.push(['Terminar el turno de Claude',function(){rival.termina()}]);o.push(['Claude piensa: '+(modelo==='complex'?'profundo':'normal')+' (cambiar)',function(){modelo=modelo==='complex'?'default':'complex';toast(modelo==='complex'?'Desde ahora piensa más profundo':'Desde ahora piensa normal')}])}
-  if(V.seats[yo].handN)o.push(['Descartar al azar',function(){alAzar(null)}]);if(!V.fin){o.push(['Terminar: gané',function(){haz({t:'terminar',g:yo})}]);if(V.seats[1])o.push(['Terminar: perdí',function(){haz({t:'terminar',g:1-yo})}])}o.push(['Copiar registro',copia],['Salir a elegir mazos',salir]);menuDe(el,'',o)}
+  if(V.seats[yo].handN)o.push(['Descartar al azar',function(){alAzar(null)}]);if(!V.fin){o.push(['Terminar: gané',function(){haz({t:'terminar',g:yo})}]);if(V.seats[1])o.push(['Rendirme',rendir])}o.push(['Copiar registro',copia],['Salir a elegir mazos',salir]);menuDe(el,'',o)}
+function calla(){if(rival)rival.olvida();if(ctl)ctl.abort()}
+function rendir(){if(V.fin||!V.seats[1])return;dialogo('¿Te rindes en esta partida?',[['Sí, rendirme',function(){calla();if(haz({t:'rendirse'}))return;if(red&&!red.anf||serieLista())return;sigue()}],['Seguir jugando',function(){}]])}
+function serieLista(){return V.serie&&Math.max(V.serie.g[0],V.serie.g[1])>=2}
+// Partida siguiente con los mismos mazos
+function sigue(){calla();U.sel=[];U.atq=U.bloq=U.apunta=null;U.finTurno=U.okFin=U.ok7=U.sigo=false;U.fondo=true;if(haz({t:'siguiente'}))return;if(red&&!red.anf)return;if(S.modo==='claude')manoClaude();previos=[];guarda();pinta()}
+function muertos(){return V.seats[1]&&!V.fin?V.seats.map(function(q){return q.life<=0||!!q.sinmazo}):[]}
+function marcador(){var s=V.serie;return s?s.g[yo]+' a '+s.g[1-yo]:''}
 function salir(){dialogo('¿Salir de esta partida?',[['Seguir jugando',function(){}],['Salir',function(){if(rival)rival.olvida();if(ctl)ctl.abort();if(red)red.cierra();red=null;rival=null;S=V=null;pone(K,null);prep()}]])}
-function registro(){var a=V.fin&&S&&S.ia?S.ia.plan.map(function(p){return 'T'+p.n+': '+p.x}).join('\n'):'';return 'Mesa Cubonoventas\n'+V.seats.map(function(q){return q.name+': '+q.mazo+', '+q.life+' de vida'}).join('\n')+(S&&S.secreto&&V.fin?'\nMazo de Claude: '+S.secreto:'')+'\n\n'+V.log.map(function(l){return (l.s==null?'':V.seats[l.s].name+' ')+l.x}).join('\n')+(a?'\n\nLo que pensaba Claude:\n'+a:'')}
+function registro(){var a=V.fin&&serieLista()&&S&&S.ia?S.ia.plan.map(function(p){return 'T'+p.n+': '+p.x}).join('\n'):'';return 'Mesa Cubonoventas\n'+V.seats.map(function(q){return q.name+': '+q.mazo+', '+q.life+' de vida'}).join('\n')+(S&&S.secreto&&V.fin&&serieLista()?'\nMazo de Claude: '+S.secreto:'')+'\n\n'+V.log.map(function(l){return (l.s==null?'':V.seats[l.s].name+' ')+l.x}).join('\n')+(a?'\n\nLo que pensaba Claude:\n'+a:'')}
 function copia(){var t=registro();navigator.clipboard.writeText(t).then(function(){toast('Registro copiado')},function(){var d=$('#dlg');d.innerHTML='<div class="hoja"><h2>Copia el registro</h2><textarea rows="14" readonly></textarea><div class="fila fin"><button class="pri" data-x="cerrar">Cerrar</button></div></div>';$('textarea',d).value=t;d.hidden=false;$('textarea',d).select()})}
-function guardaDb(){var id='p'+Date.now();db.collection('partidas').doc(id).set({fecha:new Date().toISOString(),mio:S.seats[0].mazo,claude:S.secreto||'',modo:S.modo,gana:S.fin.g==null?'':S.seats[S.fin.g].name,turnos:S.tn,registro:registro().slice(0,180000)}).then(function(){U.guardada=true;toast('Registro guardado: Claude puede leerlo en el proyecto');pinta()},function(e){toast('No se pudo guardar ('+(e&&e.code||'error')+'). Usa Copiar registro.')})}
 
 /* ---------- eventos ---------- */
 function toca(id){ // clic simple
@@ -388,13 +403,14 @@ app.addEventListener('click',function(e){
   case 'corta':if(ctl)ctl.abort();return rival.corta();case 'termina':return rival.termina();
   case 'sinobj':a=U.apunta;U.apunta=null;a.cb(null);return pinta();case 'noapunta':U.apunta=null;return pinta();
   case 'modoatq':U.atq=[];return pinta();case 'noatq':U.atq=null;return pinta();
-  case 'atacar':ids=U.atq;U.atq=null;if(haz({t:'atacar',ids:ids},false)==='ocupado')return;if(rival&&S.atq&&rival.puede('ataque'))rival.responde('bloqueos');return pinta();
-  case 'dano':haz({t:'combate'});if(S&&S.seats.some(function(x){return x.life<=0}))toast('Alguien quedó sin vida. Termina la partida desde Más.');return;case 'nodano':return haz({t:'fin_combate'});case 'blqok':return haz({t:'bloqueos_listos'});
+  case 'atacar':ids=U.atq;U.atq=null;if(haz({t:'atacar',ids:ids},false)==='ocupado')return;if(rival&&S.atq)rival.consulta('bloqueos','ataque');return pinta();
+  case 'dano':haz({t:'combate'});if(S&&S.seats.some(function(x){return x.life<=0}))toast('Alguien quedó sin vida. Revisa si terminó la partida.');return;case 'nodano':return haz({t:'fin_combate'});case 'blqok':return haz({t:'bloqueos_listos'});
   case 'resolver':return haz({t:'resolver',id:top});case 'pasar':if(top)return toast('Queda algo en la pila');return finDeTurno();case 'robar':return haz({t:'robar',n:1});
+  case 'rendir':return rendir();case 'sig':return sigue();case 'cierra':var mz=muertos();calla();return haz({t:'terminar',g:mz[0]&&mz[1]?null:mz[0]?1:0});case 'sigo':U.sigo=true;return pinta();case 'acepta':return haz({t:'acepta'});case 'sigoturno':return haz({t:'fase',f:'main2'});
   case 'finmirar':return haz({t:'fin_mirar'});case 'mas':return mas(b);case 'dado':return dado(b);case 'alazar':return alAzar(b);case 'lado':U.lado=!U.lado;return pinta();case 'deshacer':return deshace();
   case 'ficha':var F=[['Goblin','1/1','R'],['Soldier','1/1','W'],['Saproling','1/1','G'],['Squirrel','1/1','G'],['Elephant','3/3','G'],['Beast','4/4','G'],['Wurm','6/6','G'],['Bird','1/1','W',['flying']],['Spirit','1/1','W',['flying']],['Pegasus','1/1','W',['flying']],['Angel','4/4','W',['flying']],['Goblin Soldier','1/1','RW'],['Bird','4/4','R',['flying']],['Zombie','2/2','B'],['Rat','1/1','B'],['Thrull','0/1','B'],['Serf','0/1','B'],['Snake','1/1','B',['deathtouch']]];
     return menuDe(b,'Crear ficha',F.map(function(f){return [f[0]+' '+f[1]+(f[3]?' '+f[3]:''),function(){haz({t:'ficha',nombre:f[0],pt:f[1],color:f[2],kw:f[3],n:1})}]}).concat([['Otra…',function(){pideTxt('Nombre, F/R, color, cantidad','Minion, 5/5, B, 1',function(v){var q=v.split(',').map(function(x){return x.trim()});haz({t:'ficha',nombre:q[0],pt:q[1],color:q[2],n:q[3]||1})})}]]));
-  case 'aRobar':return haz({t:'fase',f:'main1'});case 'copiar':return copia();case 'guardar':return guardaDb();case 'nueva':return salir()}});
+  case 'aRobar':return haz({t:'fase',f:'main1'});case 'copiar':return copia();case 'nueva':return salir()}});
 addEventListener('resize',function(){if(V){medidas();flechas()}});document.addEventListener('scroll',function(){if(V)flechas()},true);
 
 /* ---------- flechas ---------- */

@@ -26,12 +26,21 @@ function lista(m){var l=(m.c||[]).map(function(x){return typeof x==='number'?CAR
 function nueva(op){
   var S={v:1,modo:op.modo||'solo',cards:{},stack:[],turn:op.primero==null?azar(2):op.primero,tn:1,fase:'main1',log:[],robo:false,t0:Date.now(),fin:null};
   if(op.primero==null&&op.mazos.length>1){var d1,d2;do{d1=azar(20)+1;d2=azar(20)+1}while(d1===d2);S.dado=[d1,d2];S.turn=d1>d2?0:1}
+  if(op.mazos.length>1)S.serie=op.serie||{n:1,g:[0,0],vio:[[],[]]};
   S.primero=S.turn;S.seats=op.mazos.map(function(m,i){return asiento(op.nombres[i],m)});
   op.mazos.forEach(function(m,i){mezclar(lista(m)).forEach(function(n){var id=nid(S);S.cards[id]={id:id,n:n,o:i};S.seats[i].lib.push(id)});robar(S,i,7)});
   if(S.dado)S.dado.forEach(function(d,i){anota(S,i,'tira un dado de 20: '+d)});
-  anota(S,null,'Parte '+S.seats[S.turn].name+'. Quien parte no roba en su primer turno.');
+  if(op.serie)anota(S,null,'Partida '+S.serie.n+' de la serie, van '+S.serie.g.join(' a ')+'.');
+  anota(S,null,'Parte '+S.seats[S.turn].name+(op.serie&&op.primero!=null?', que perdió la anterior':'')+'. Quien parte no roba en su primer turno.');
   return S}
-function robar(S,s,n){var P=S.seats[s],r=[];while(n-->0){if(!P.lib.length){anota(S,s,'no tiene cartas para robar');break}var id=P.lib.shift();P.hand.push(id);r.push(id)}return r}
+// Partida siguiente con los mismos mazos: parte quien perdió. Con la serie ya ganada (dos partidas), empieza otra.
+function siguiente(S){
+  var se=S.serie,otra=se&&Math.max(se.g[0],se.g[1])>=2,g=S.fin&&S.fin.g,mz=S.seats.map(function(P,i){return {n:P.mazo,c:Object.keys(S.cards).filter(function(x){var c=S.cards[x];return c.o===i&&!c.tok}).map(function(x){return S.cards[x].n})}});
+  if(se&&!otra){se=JSON.parse(JSON.stringify(se));se.n++;S.seats.forEach(function(P,i){campo(S).concat(S.seats[0].grave,S.seats[1].grave,S.seats[0].exile,S.seats[1].exile).forEach(function(x){var c=S.cards[x];if(c.o===i&&!c.tok&&!c.fd&&!tierra(c)&&se.vio[i].indexOf(c.n)<0)se.vio[i].push(c.n)})})}else se=null;
+  var N=nueva({modo:S.modo,nombres:S.seats.map(function(P){return P.name}),mazos:mz,serie:se,primero:S.seats.length<2?0:se&&g!=null?1-g:null});
+  ['op','secreto','uid'].forEach(function(k){if(S[k]!==undefined)N[k]=S[k]});
+  Object.keys(S).forEach(function(k){delete S[k]});for(var k in N)S[k]=N[k]}
+function robar(S,s,n){var P=S.seats[s],r=[];while(n-->0){if(!P.lib.length){P.sinmazo=true;anota(S,s,'no tiene cartas para robar');break}var id=P.lib.shift();P.hand.push(id);r.push(id)}return r}
 function anota(S,s,x,priv){S.log.push({s:s,x:x,p:priv||null,n:S.tn});if(S.log.length>900)S.log.splice(0,100)}
 
 /* ---------- consultas ---------- */
@@ -169,7 +178,7 @@ function vida(S,s,d,por){S.seats[s].life+=d;anota(S,null,S.seats[s].name+(d<0?' 
 /* ---------- turnos ---------- */
 function finTurno(S){campo(S).forEach(function(x){var c=S.cards[x];delete c.dmg;delete c.mod;delete c.regen;delete c.atk;delete c.blk;delete c.bloqueada;delete c.kw;delete c.anim;if(!c.fijo)delete c.pt});S.atq=false;S.blqOk=false;S.seats.forEach(function(P){P.pool=''});S.fl=[]}
 function inicioTurno(S,s){
-  S.turn=s;S.tn++;S.fase='main1';var P=S.seats[s];P.tierras=0;
+  S.turn=s;S.tn++;S.fase='main1';S.pide=null;var P=S.seats[s];P.tierras=0;
   P.field.forEach(function(x){var c=S.cards[x],d=dat(c);c.sick=false;
     if(c.tap&&!c.nunt&&!(d.nu&&!c.fd))c.tap=false});
   anota(S,null,'── Turno '+S.tn+': '+P.name+' ──');S.log[S.log.length-1].t=1;
@@ -229,6 +238,7 @@ function habilidades(S,id){
   if(w.z==='field')auras(S,id).forEach(function(a){var q=/gana "([^"]+)"/i.exec(dat(S.cards[a]).x||''),h=q&&habilidad(q[1].replace(/^g/,'G'),'field');if(h)r.push(h)});
   return r}
 function act(S,by,a){var e=act0(S,by,a);if(S.fl&&S.fl.length)S.fl=S.fl.filter(function(q){function ok(x){if(/^s[01]$/.test(x))return !!S.seats[+x[1]];var w=S.cards[x]&&donde(S,x);return w&&(w.z==='field'||w.z==='stack'||w.z==='grave')}return ok(q.de)&&ok(q.a)});return e}
+var LISTO={}; // marca interna: el otro jugador aceptó el fin del turno
 function act0(S,by,a){
   if(!a||typeof a!=='object'||(by!==0&&by!==1)||!S.seats[by])return 'Acción inválida';
   var P=S.seats[by],yo=P.name,c=a.id!=null?S.cards[a.id]:null,w=c?donde(S,a.id):null,ids=Array.isArray(a.ids)?a.ids.filter(function(x,i,l){return typeof x==='string'&&S.cards[x]&&l.indexOf(x)===i}):[];
@@ -323,9 +333,12 @@ function act0(S,by,a){
   case 'desbloquear':if(c.blk&&S.cards[c.blk]){var ex=c.blk;delete c.blk;if(!campo(S).some(function(x){return S.cards[x].blk===ex}))delete S.cards[ex].bloqueada}return '';
   case 'bloqueos_listos':S.blqOk=true;anota(S,by,'termina de bloquear');return '';
   case 'combate':return combate(S);
-  case 'fase':if(S.turn!==by)return 'No es tu turno';if(FASES.indexOf(a.f)<0)return 'Etapa inválida';if(S.atq&&a.f!=='combat')finCombate(S);if(a.f!==S.fase)P.pool='';if(S.porRobar&&FASES.indexOf(a.f)>=2)robaTurno(S,by);S.fase=a.f;return '';
+  case 'fase':if(S.turn!==by)return 'No es tu turno';if(FASES.indexOf(a.f)<0)return 'Etapa inválida';if(S.atq&&a.f!=='combat')finCombate(S);if(a.f!==S.fase)P.pool='';if(S.porRobar&&FASES.indexOf(a.f)>=2)robaTurno(S,by);S.fase=a.f;S.pide=null;return '';
   case 'fin_combate':finCombate(S);return '';
-  case 'pasar':if(S.turn!==by)return 'No es tu turno';finTurno(S);anota(S,by,'termina su turno');inicioTurno(S,S.modo==='solo'?by:1-by);return '';
+  case 'acepta':if(S.pide==null||S.pide===by)return 'No hay un turno que aceptar';if(S.stack.length)return 'Queda algo en la pila';S.pide=null;return act0(S,S.turn,{t:'pasar',ya:LISTO});
+  case 'pasar':if(S.turn!==by)return 'No es tu turno';
+    if(S.modo==='amigo'&&a.ya!==LISTO){S.pide=by;S.fase='end';anota(S,by,'quiere terminar su turno');return ''}
+    finTurno(S);anota(S,by,'termina su turno');inicioTurno(S,S.modo==='solo'?by:1-by);return '';
   case 'turno_extra':finTurno(S);anota(S,null,S.seats[s2].name+' juega un turno extra');inicioTurno(S,s2);return '';
   case 'mulligan':if(P.listo)return 'Ya te quedaste con la mano';P.lib=P.lib.concat(P.hand);P.hand=[];rebaraja(S,by);P.mull++;robar(S,by,7);anota(S,by,'hace mulligan ('+P.mull+')');return '';
   case 'quedarse':if(P.mull&&P.hand.length>7-P.mull&&ids.length!==P.mull)return 'Elige '+P.mull+' carta(s) para el fondo';
@@ -333,7 +346,9 @@ function act0(S,by,a){
   case 'decir':if(txt(a.x,600)){anota(S,by,txt(a.x,600));S.log[S.log.length-1].d=1}return '';
   case 'moneda':anota(S,by,'lanza una moneda: '+(azar(2)?'cara':'sello'));return '';
   case 'dado':var ca=num(a.n||6,2,100);anota(S,by,'tira un dado de '+ca+': '+(azar(ca)+1));return '';
-  case 'terminar':S.fin={g:a.g===0||a.g===1?a.g:null,t:Date.now()};anota(S,null,S.fin.g==null?'Partida terminada':'Gana '+S.seats[S.fin.g].name);return '';
+  case 'rendirse':if(S.fin)return 'La partida ya terminó';anota(S,by,'se rinde');return act0(S,by,{t:'terminar',g:S.seats[1]?1-by:null});
+  case 'siguiente':if(!S.fin)return 'La partida todavía no termina';siguiente(S);return '';
+  case 'terminar':if(S.fin)return 'La partida ya terminó';S.fin={g:a.g===0||a.g===1?a.g:null,t:Date.now()};if(S.seats[1]){S.serie=S.serie||{n:1,g:[0,0],vio:[[],[]]};if(S.fin.g!=null)S.serie.g[S.fin.g]++}anota(S,null,S.fin.g==null?'Partida terminada':'Gana '+S.seats[S.fin.g].name);return '';
   }
   return 'Acción desconocida: '+txt(a.t,30)}
 function sg(n){return n<0?''+n:'+'+n}
