@@ -140,3 +140,11 @@ kbd{font-family:inherit;font-size:12px;font-weight:600;line-height:1;margin-left
 #dlg .arma{width:min(860px,100%)}.arma .lista{max-height:46vh}.arma .lista small{white-space:nowrap}.arma .bas{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}.arma .bas div{display:flex;align-items:center;gap:6px}.arma .bas button{padding:0;width:34px;min-height:34px}
 /* Mientras se reparte el daño las flechas no tapan las filas */
 body:has(.reparto) #flechas{opacity:.15}
+
+/* registro por jugada, cartas a la vista y final del turno del otro */
+.reg .ju{padding:4px 0}.reg .ju>div{padding:1px 0 1px 10px;margin-left:4px;border-left:2px solid #cbbd9c;font-size:14.5px}.reg strong{font-weight:800}
+.mitad{position:relative}.vistas{position:absolute;right:10px;top:10px;z-index:30;display:flex;gap:14px;background:var(--arena);color:var(--tinta);border-radius:12px;padding:10px 44px 12px 12px;box-shadow:0 8px 26px rgba(0,0,0,.5);--cw:132px;max-width:calc(100% - 20px);overflow-x:auto}
+.vistas figure{margin:0;flex:none}.vistas figcaption{font-weight:800;margin-bottom:5px;white-space:nowrap}.vistas figure>div{display:flex;gap:6px}.vistas .ca{cursor:default;touch-action:auto;flex:none}.vistas>button{position:absolute;right:6px;top:6px;width:32px;min-height:32px;padding:0;font-size:20px;background:#e3d4b4;color:var(--tinta);border-color:#b9ab8b}
+.medio.ultima{background:var(--sol)}.medio.ultima .est{font-size:19px}
+@media(max-width:820px){.vistas{--cw:92px;right:4px;top:4px;gap:8px;padding:6px 40px 8px 8px}.vistas figcaption{font-size:14px}}
+.vistas .ca .no2{display:block;font-size:12px;overflow:hidden}.vistas .ca .no2:empty{display:none}
