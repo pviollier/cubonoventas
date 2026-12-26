@@ -138,7 +138,7 @@ var R={
 'Boomerang':{tg:PE,r:rebota},'Capsize':{tg:PE,r:rebota,bb:'{3}'},'Repulse':{tg:CR,r:function(k){rebota(k);k.robar(k.yo,1)}},
 'Brainstorm':{r:function(k){k.robar(k.yo,3);for(var j=2;j>0;j--){var i=k.uno(k.yo,j===2?'Pon una carta sobre tu biblioteca (quedará segunda)':'Pon otra carta sobre tu biblioteca (quedará primera)',k.mano0(k.yo));if(i)k.arriba(i)}}},
 'Impulse':{r:function(k){k.cava(4)}},
-'Fact or Fiction':{r:function(k){var S=k.S,l=S.seats[k.yo].lib.slice(0,5),nm=function(a){return a.length?a.map(function(i){return C(S,i).n}).join(', '):'(ninguna)'};if(!l.length)return;k.nota('muestra: '+nm(l));
+'Fact or Fiction':{r:function(k){var S=k.S,l=S.seats[k.yo].lib.slice(0,5),nm=function(a){return a.length?a.map(function(i){return C(S,i).n}).join(', '):'(ninguna)'};if(!l.length)return;k.nota('muestra: '+nm(l),null,l.map(function(i){return C(S,i).n}));
   var a=S.seats[1]?k.elige(k.el,'Fact or Fiction: separa las cartas en dos pilas. Elige las de la primera pila',l,0,5,{libre:1}):l,b=l.filter(function(i){return a.indexOf(i)<0});
   var q=k.opcion(k.yo,'Fact or Fiction: ¿qué pila va a tu mano?',[nm(a),nm(b)]),m=q?b:a,g=q?a:b;k.nota('se lleva: '+nm(m));m.forEach(function(i){k.aMano(i,1)});g.forEach(function(i){k.grave(i)})}},
 'Opportunity':{tg:JU,r:function(k){k.robar(+k.tg[0][1],4)}},'Stroke of Genius':{tg:JU,r:function(k){k.robar(+k.tg[0][1],k.x)}},
@@ -316,7 +316,7 @@ var R={
 'Goblin Legionnaire':{act:[{x:'Sacrificar: 2 de daño',c:'{R}',sac:1,tg:ANY,f:dano(2)},{x:'Sacrificar: previene 2 de daño',c:'{W}',sac:1,tg:ANY,f:function(k){k.previene(k.tg[0],2)}}]},
 'Goblin Trenches':{act:[{x:'Sacrificar una tierra: dos Goblin Soldier 1/1',c:'{2}',pago:sacCr(ti,'una tierra'),f:ficha(2,'Goblin Soldier','1/1','RW')}]},
 'Mystic Snake':{entra:{tg:HE,f:contra}},
-'Wood Sage':{act:[{x:'Nombra una criatura y mira las cuatro de arriba',gira:1,f:function(k){var S=k.S,q=S.seats[k.yo],nm={};q.lib.concat(q.hand).forEach(function(i){if(crea(S,i))nm[C(S,i).n]=1});var l=Object.keys(nm).sort();if(!l.length)return;var n=l[k.opcion(k.yo,'Wood Sage: nombra una criatura',l)],t=q.lib.slice(0,4);k.nota('nombra '+n+' y muestra: '+t.map(function(i){return C(S,i).n}).join(', '));t.forEach(function(i){if(C(S,i).n===n)k.aMano(i,1);else k.grave(i)})}}]},
+'Wood Sage':{act:[{x:'Nombra una criatura y mira las cuatro de arriba',gira:1,f:function(k){var S=k.S,q=S.seats[k.yo],nm={};q.lib.concat(q.hand).forEach(function(i){if(crea(S,i))nm[C(S,i).n]=1});var l=Object.keys(nm).sort();if(!l.length)return;var n=l[k.opcion(k.yo,'Wood Sage: nombra una criatura',l)],t=q.lib.slice(0,4);k.nota('nombra '+n+' y muestra: '+t.map(function(i){return C(S,i).n}).join(', '),null,t.map(function(i){return C(S,i).n}));t.forEach(function(i){if(C(S,i).n===n)k.aMano(i,1);else k.grave(i)})}}]},
 'Elves of Deep Shadow':{},
 'Shadow Guildmage':{act:[{x:'Una criatura tuya va sobre su biblioteca',c:'{U}',gira:1,tg:MIA,f:function(k){k.arriba(k.tg[0])}},{x:'1 de daño, y 1 a ti',c:'{R}',gira:1,tg:ANY,f:function(k){k.dano(k.tg[0],1);k.dano(P[k.yo],1)}}]},
 'Nicol Bolas':{mant:{f:paga0('{U}{B}{R}','para conservar a Nicol Bolas',null,sacrificate)},danoJ:{si:function(k){return k.d.s!==k.yo},f:function(k){k.S.seats[k.d.s].hand.slice().forEach(function(i){k.tira(k.d.s,i)})}}},
@@ -327,7 +327,7 @@ var R={
 'Bottle Gnomes':{act:[{x:'Sacrificar: ganas 3 vidas',sac:1,f:function(k){k.vida(k.yo,3)}}]},
 'Patchwork Gnomes':{act:[{x:'Descartar: regenerar',pago:descarta1(),f:function(k){k.regen(k.id)}}]},
 'Triskelion':{act:[{x:'Quitar un contador: 1 de daño',quita:'+1/+1',tg:ANY,f:dano(1)}]},
-'Cursed Scroll':{act:[{x:'Nombra una carta y revela una al azar: 2 de daño si coincide',c:'{3}',gira:1,tg:ANY,f:function(k){var S=k.S,h=k.mano0(k.yo),l=[];h.forEach(function(i){if(l.indexOf(C(S,i).n)<0)l.push(C(S,i).n)});if(!h.length)return k.nota('no tiene cartas en la mano');var n=l[k.opcion(k.yo,'Cursed Scroll: nombra una carta',l.sort())],q=C(S,h[k.azar(h.length)]).n;k.nota('nombra '+n+' y revela '+q);if(q===n)k.dano(k.tg[0],2)}}]},
+'Cursed Scroll':{act:[{x:'Nombra una carta y revela una al azar: 2 de daño si coincide',c:'{3}',gira:1,tg:ANY,f:function(k){var S=k.S,h=k.mano0(k.yo),l=[];h.forEach(function(i){if(l.indexOf(C(S,i).n)<0)l.push(C(S,i).n)});if(!h.length)return k.nota('no tiene cartas en la mano');var n=l[k.opcion(k.yo,'Cursed Scroll: nombra una carta',l.sort())],q=C(S,h[k.azar(h.length)]).n;k.nota('nombra '+n+' y revela '+q,null,[q]);if(q===n)k.dano(k.tg[0],2)}}]},
 'The Rack':{mant:{de:'el',f:function(k){k.dano(P[k.S.turn],3-k.S.seats[k.S.turn].hand.length)}}},
 'Aeolipile':{act:[{x:'Sacrificar: 2 de daño',c:'{1}',gira:1,sac:1,tg:ANY,f:dano(2)}]},
 'Fellwar Stone':{},'Star Compass':{},'Worn Powerstone':{},'Thran Dynamo':{},"Sisay's Ring":{},'Phyrexian Lens':{},
